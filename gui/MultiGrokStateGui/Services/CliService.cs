@@ -67,7 +67,7 @@ public class CliService
     /// </summary>
     public void RunInteractive(string arguments)
     {
-        var (cmd, args) = ResolveCommandInteractive(arguments);
+        var (cmd, args) = ResolveCommand(arguments, interactive: true);
         var psi = new ProcessStartInfo
         {
             FileName = cmd,
@@ -161,41 +161,28 @@ public class CliService
     /// The repo-local CLI wins because it is guaranteed to match the source
     /// that added the <c>--json</c> output this app depends on.
     /// </summary>
-    private (string fileName, string arguments) ResolveCommand(string cliArgs)
+    private (string fileName, string arguments) ResolveCommand(string cliArgs, bool interactive = false)
     {
         var over = Environment.GetEnvironmentVariable("MULTIGROKSTATE_CLI");
         if (!string.IsNullOrWhiteSpace(over))
             return (over, cliArgs);
 
         var repo = FindRepoCli();
+        if (OperatingSystem.IsWindows() && (repo == null || interactive))
+        {
+            // npm exposes the global CLI as MultiGrokState.cmd. A bare command
+            // can select the desktop MultiGrokState.exe in the current directory.
+            var command = repo == null ? "MultiGrokState.cmd" : $"node \"{repo}\"";
+            var pause = interactive ? " & pause" : "";
+            return ("cmd.exe", $"/d /c {command} {cliArgs}{pause}");
+        }
         if (repo != null)
             return ("node", $"\"{repo}\" {cliArgs}");
 
-        if (OperatingSystem.IsWindows())
-            return ("cmd.exe", $"/c MultiGrokState {cliArgs}");
         // On macOS Process.Start can search the app's own directory before PATH.
         // The bundle executable is also named MultiGrokState. Let env search PATH.
         if (OperatingSystem.IsMacOS())
             return ("/usr/bin/env", $"MultiGrokState {cliArgs}");
         return ("MultiGrokState", cliArgs);
-    }
-
-    /// <summary>
-    /// Resolve the command for interactive (visible terminal) runs.
-    /// Appends <c>&amp; pause</c> on Windows so the window stays open long
-    /// enough for the user to read the OAuth progress and any errors.
-    /// </summary>
-    private (string fileName, string arguments) ResolveCommandInteractive(string cliArgs)
-    {
-        if (!OperatingSystem.IsWindows())
-            return ResolveCommand(cliArgs);
-
-        var over = Environment.GetEnvironmentVariable("MULTIGROKSTATE_CLI");
-        if (!string.IsNullOrWhiteSpace(over))
-            return (over, cliArgs);
-
-        var repo = FindRepoCli();
-        var command = repo == null ? "MultiGrokState" : $"node \"{repo}\"";
-        return ("cmd.exe", $"/c {command} {cliArgs} & pause");
     }
 }

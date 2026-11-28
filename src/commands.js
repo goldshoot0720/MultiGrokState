@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -22,9 +23,12 @@ const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '
 /** Locate the Grok CLI binary. */
 export function findGrokBinary() {
   if (process.env.GROK_BIN) return process.env.GROK_BIN;
+  const executable = process.platform === 'win32' ? 'grok.exe' : 'grok';
   const candidates = [
+    process.env.GROK_BIN_DIR && path.join(process.env.GROK_BIN_DIR, executable),
     path.join(grokHome(), 'bin', 'grok.exe'),
     path.join(grokHome(), 'bin', 'grok'),
+    path.join(os.homedir(), '.grok', 'bin', executable),
     path.join(process.env.LOCALAPPDATA || '', 'Programs', 'grok', 'grok.exe'),
     '/usr/local/bin/grok',
     '/opt/homebrew/bin/grok',
@@ -36,17 +40,43 @@ export function findGrokBinary() {
   return 'grok'; // fall back to PATH lookup
 }
 
-/**
- * Run `grok login` so the CLI performs its normal browser OAuth flow.
- * stderr stays attached to the terminal so the user sees the URL / progress.
- */
-export function runGrokLogin() {
-  const bin = findGrokBinary();
+function runInTerminal(bin, args) {
   return new Promise((resolve) => {
-    const child = spawn(bin, ['login'], { stdio: ['inherit', 'inherit', 'inherit'], shell: false });
-    child.on('error', (err) => resolve({ code: -1, error: err.message }));
-    child.on('exit', (code) => resolve({ code: code ?? -1 }));
+    const child = spawn(bin, args, { stdio: 'inherit', shell: false });
+    child.once('error', (err) => resolve({ code: -1, error: err.message, cause: err.code }));
+    child.once('close', (code) => resolve({ code: code ?? -1 }));
   });
+}
+
+async function installGrok() {
+  const windows = process.platform === 'win32';
+  const filename = windows ? 'install.ps1' : 'install.sh';
+  const url = `https://x.ai/cli/${filename}`;
+  console.error(`Grok CLI is missing. Installing from ${url} ...`);
+  const response = await fetch(url, { signal: AbortSignal.timeout(30000) });
+  if (!response.ok) throw new Error(`Grok installer download failed (HTTP ${response.status})`);
+  const script = await response.text();
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'multigrok-install-'));
+  try {
+    const file = path.join(dir, filename);
+    // Windows PowerShell 5.1 needs a BOM to read UTF-8 script files.
+    fs.writeFileSync(file, windows ? '\uFEFF' + script : script, { mode: 0o600 });
+    const result = windows
+      ? await runInTerminal('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'RemoteSigned', '-File', file])
+      : await runInTerminal('bash', [file]);
+    if (result.code !== 0) throw new Error(`Grok CLI installation failed: ${result.error || 'exit code ' + result.code}`);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+/** Keep OAuth interactive and retry once after installing a missing default CLI. */
+export async function runGrokLogin() {
+  const bin = findGrokBinary();
+  const first = await runInTerminal(bin, ['login']);
+  if (first.cause !== 'ENOENT' || process.env.GROK_BIN || bin !== 'grok') return first;
+  await installGrok();
+  return runInTerminal(findGrokBinary(), ['login']);
 }
 
 /**

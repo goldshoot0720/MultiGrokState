@@ -194,7 +194,11 @@ whose payload carries `exp`, `tier`, `team_id` and `scope`.
 
 ### `/login`
 
-`MultiGrokState login <name>` shells out to the real `grok login`, which performs the normal
+`MultiGrokState login [name]` installs a missing Grok CLI with xAI's official
+installer, then continues in the same terminal. An explicit `GROK_BIN` takes
+precedence and must point to an existing executable.
+
+`grok login` performs the normal
 browser OIDC flow and writes `auth.json`. Once it exits cleanly we read that
 file and copy it to:
 
