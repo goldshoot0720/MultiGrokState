@@ -6,7 +6,7 @@ import { listAccounts, readLiveAuth, primaryCredential, displayName, identityOf,
 import { fetchUsage, bar, formatResetTime, formatCountdown, daysUntil, parseTimestamp } from './usage.js';
 import { login, logout, switchTo, findGrokBinary } from './commands.js';
 import { accountsDir, authJsonPath } from './paths.js';
-import { ROOT, REPO, BRANCH, checkForUpdate, cachedUpdateNotice, syncToRemote, revisionInfo, formatRevision } from './version.js';
+import { ROOT, REPO, BRANCH, checkForUpdate, cachedUpdateNotice, syncToRemote, revisionInfo, formatRevision, isClean } from './version.js';
 
 if (process.env.NO_COLOR && process.env.FORCE_COLOR == null) chalk.level = 0;
 
@@ -403,6 +403,25 @@ function cmdSwitch(argv) {
 /* Update                                                              */
 /* ------------------------------------------------------------------ */
 
+function runNpm(args, quiet = false) {
+  return new Promise((resolve) => {
+    const child = spawn('npm', args, {
+      cwd: ROOT,
+      stdio: quiet ? 'ignore' : 'inherit',
+      shell: process.platform === 'win32',
+    });
+    child.on('error', () => resolve(false));
+    child.on('close', (code) => resolve(code === 0));
+  });
+}
+
+async function installDependencies() {
+  console.log(chalk.gray('  Installing dependencies from package-lock.json…'));
+  if (!(await runNpm(['ci', '--no-audit', '--no-fund', '--loglevel=error']))) {
+    throw new Error(`Dependency installation failed. Run npm ci in ${ROOT} to retry.`);
+  }
+}
+
 async function cmdUpdate(argv) {
   const checkOnly = argv.includes('--check') || argv.includes('-c');
 
@@ -420,6 +439,13 @@ async function cmdUpdate(argv) {
   }
 
   if (!status.behind) {
+    // Older updaters could advance HEAD while leaving node_modules on the old version.
+    if (!checkOnly && !(await runNpm(['ls', '--all', '--omit=dev'], true))) {
+      if (!(await isClean(ROOT))) {
+        throw new Error(`Commit or stash changes in ${ROOT} before repairing dependencies.`);
+      }
+      await installDependencies();
+    }
     console.log(accent('  ✔ Already up to date') + chalk.gray(`  ${formatRevision(status.current, status.currentInfo)}`));
     console.log();
     return;
@@ -454,20 +480,13 @@ async function cmdUpdate(argv) {
   }
 
   console.log();
+  await installDependencies();
   console.log(chalk.gray('  Re-linking the global command…'));
-  const link = await new Promise((resolve) => {
-    const child = spawn('npm', ['link', '--no-audit', '--no-fund', '--loglevel=error'], {
-      cwd: ROOT,
-      stdio: 'inherit',
-      shell: process.platform === 'win32',
-    });
-    child.on('error', (err) => resolve({ ok: false, error: err.message }));
-    child.on('close', (code) => resolve({ ok: code === 0, code }));
-  });
+  const linked = await runNpm(['link', '--no-audit', '--no-fund', '--loglevel=error']);
 
   console.log();
   console.log(accent('  ✔ Updated to ') + chalk.bold.white(formatRevision(pull.sha, await revisionInfo(pull.sha))));
-  if (!link.ok) {
+  if (!linked) {
     console.log(chalk.yellow('    npm link failed — the source is updated, but the global command may be stale.'));
   }
   console.log();

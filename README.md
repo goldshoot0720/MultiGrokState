@@ -124,8 +124,10 @@ MultiGrokState where            # print resolved paths
 
 `MultiGrokState update` resolves the `main` branch to a commit SHA on GitHub,
 compares it against the local `HEAD`, and — if they differ — moves the checkout
-onto that exact commit and re-links the global command, then reports the new
-revision. Each revision shows its package version, local-calendar commit date and short SHA.
+onto that exact commit, installs its locked npm dependencies, and re-links the
+global command. Each revision shows its package version, local-calendar commit date and short SHA.
+If the checkout is already current, `MultiGrokState update` can repair missing
+dependencies. `MultiGrokState update --check` only reports the revision status.
 
 It deliberately does **not** use `git pull`: the installer leaves the checkout
 **detached** at `FETCH_HEAD`, and `git pull` on a detached HEAD is a silent

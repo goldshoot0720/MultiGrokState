@@ -16,6 +16,7 @@ import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { testUpdateDependencies } from './update-dependencies.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, '..');
@@ -263,6 +264,12 @@ async function main() {
     const repeated = await runGs(['import', backup], targetEnv);
     check('re-import preserves existing accounts', repeated.stdout.includes('skipped 4') && fs.readFileSync(sentinel, 'utf8') === '{}');
     check('existing ZIP requires explicit overwrite', (await runGs(['export', backup], sourceEnv)).status !== 0);
+    try {
+      testUpdateDependencies(root, sandbox);
+      check('CLI updates install and repair the packages required for ZIP export', true);
+    } catch (err) {
+      check('CLI updates install and repair the packages required for ZIP export', false, err.message);
+    }
     const list = await runGs(['list']);
     check('lists every archive', ['alpha', 'beta', 'gamma', 'delta'].every((n) => list.stdout.includes(n)), list.stdout);
     check('alpha marked active (matches live auth.json)', /▶.*alpha/s.test(list.stdout), list.stdout);
