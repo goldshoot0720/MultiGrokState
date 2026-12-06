@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 
 import chalk from 'chalk';
 
-import { listAccounts, readLiveAuth, primaryCredential, displayName, identityOf, humanExpiry, updateAccountCredential } from './accounts.js';
+import { listAccounts, readLiveAuth, primaryCredential, displayName, identityOf, humanExpiry, updateAccountCredential, deleteAccount } from './accounts.js';
 import { fetchUsage, bar, formatResetTime, formatCountdown, daysUntil, parseTimestamp } from './usage.js';
 import { login, logout, switchTo, findGrokBinary } from './commands.js';
 import { accountsDir, authJsonPath } from './paths.js';
@@ -215,7 +215,7 @@ async function printUsageTable(accounts) {
   const indent = '    ';
   for (const a of accounts) {
     if (!a.credential) {
-      console.log(`  ${chalk.bold(a.name)}  ${chalk.bold('no credential')}`);
+      console.log(`  ${chalk.bold(a.name)}  ${chalk.bold(a.error || 'no credential')}`);
       continue;
     }
     console.log(`  ${chalk.bold(a.name)}  ${chalk.gray(a.email || '')}`);
@@ -255,7 +255,7 @@ async function cmdUsage(argv) {
     const out = [];
     for (const a of accounts) {
       if (!a.credential) {
-        out.push({ name: a.name, email: a.email, ok: false, error: 'no credential' });
+        out.push({ name: a.name, email: a.email, ok: false, error: a.error || 'no credential' });
         continue;
       }
       try {
@@ -301,7 +301,7 @@ async function cmdUsage(argv) {
 
   for (const a of accounts) {
     if (!a.credential) {
-      console.log(`  ${chalk.white(a.name)} ${chalk.red('— no credential')}`);
+      console.log(`  ${chalk.white(a.name)} ${chalk.red(a.error || '— no credential')}`);
       continue;
     }
     console.log(`  ${accent('│')} ${chalk.bold(a.name)}  ${chalk.gray(a.email || '')}`);
@@ -522,7 +522,8 @@ function cmdHelp() {
       ['logout [name] [-f]', 'Archive and sign out (-f replaces an existing archive)'],
       ['switch <name>', 'Activate an archived session'],
       ['export <file.zip> [-f]', 'Back up accounts to an unencrypted ZIP (-f replaces the ZIP)'],
-      ['import <file.zip>', 'Restore accounts from ZIP, skipping existing names'],
+      ['import <file>', 'Import a Grok *_auth.json file or backup ZIP, skipping existing names'],
+      ['delete <name> --yes', 'Delete one archived account and keep the live session'],
       ['list', 'Show saved accounts and token status'],
     ]],
     ['Quota', [
@@ -579,14 +580,28 @@ export async function runCli(argv) {
       const replace = cmd === 'export' && rest.at(-1) === '-f';
       const args = replace ? rest.slice(0, -1) : rest;
       const file = args[0] ?? process.env.MULTIGROKSTATE_ZIP_FILE;
-      if (args.length > 1 || !file || !/\.zip$/i.test(file)) throw new Error('Specify a .zip file for ' + cmd + '.');
-      const { exportZip, importZip } = await import('./backup.js');
-      console.log(cmd === 'export' ? await exportZip(file, replace) : await importZip(file));
+      if (args.length > 1 || !file || (cmd === 'export' && !/\.zip$/i.test(file))) {
+        throw new Error(cmd === 'export' ? 'Specify a .zip file for export.' : 'Select one Grok *_auth.json file or backup ZIP.');
+      }
+      const { exportZip, importAccounts } = await import('./backup.js');
+      console.log(cmd === 'export' ? await exportZip(file, replace) : await importAccounts(file));
       return;
     }
     case 'login':
     case 'add':
       return cmdLogin(rest);
+    case 'delete': {
+      const names = rest.filter(arg => arg !== '--yes');
+      const input = names[0] ?? process.env.MULTIGROKSTATE_DELETE_NAME;
+      if (!input || names.length > 1 || !rest.includes('--yes')) {
+        throw new Error('To confirm deletion of one archive, use MultiGrokState delete <name> --yes.');
+      }
+      if (/[/\\]/.test(input)) throw new Error('Specify the archive name without a directory path.');
+      const deletedFile = deleteAccount(input, { exactName: names.length === 0 });
+      if (!deletedFile) throw new Error('No matching archive in the accounts directory.');
+      console.log(`Deleted ${deletedFile}. The current login is preserved.`);
+      return;
+    }
     case 'logout':
       return cmdLogout(rest);
     case 'switch':

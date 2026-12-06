@@ -7,16 +7,10 @@ import yazl from 'yazl';
 import yauzl from 'yauzl';
 import crc32 from 'buffer-crc32';
 import { accountsDir } from './paths.js';
-import { primaryCredential } from './accounts.js';
+import { parseGrokAuth } from './accounts.js';
 
 const accountFile = /^[a-z0-9._-]+_auth\.json$/i;
 const maxTotal = 64 * 1024 * 1024;
-
-function validate(data) {
-  let auth;
-  try { auth = JSON.parse(data.toString('utf8')); } catch { /* Keep credentials out of errors. */ }
-  if (Array.isArray(auth) || !primaryCredential(auth)) throw new Error('Invalid account credentials in archive.');
-}
 
 export async function exportZip(file, replace) {
   const dir = accountsDir();
@@ -34,7 +28,7 @@ export async function exportZip(file, replace) {
     if (names.has(entry.name.toLowerCase())) throw new Error('Account filenames differ only by case.');
     names.add(entry.name.toLowerCase());
     const data = fs.readFileSync(source);
-    validate(data);
+    parseGrokAuth(data, entry.name);
     zip.addBuffer(data, 'accounts/' + entry.name, { mode: 0o100600 });
   }
   const temp = path.join(path.dirname(file), '.grok-' + randomUUID() + '.tmp');
@@ -66,13 +60,31 @@ export async function importZip(file) {
       if (total > maxTotal) throw new Error('Account backup exceeds 64 MiB.');
       const data = await buffer(await zip.openReadStreamPromise(entry));
       if (crc32.unsigned(data) !== entry.crc32) throw new Error('Damaged account entry in ZIP.');
-      validate(data);
+      parseGrokAuth(data, name);
       pending.set(name, data);
     }
   } finally {
     zip.close();
   }
   if (!pending.size) throw new Error('No archived accounts found in ZIP.');
+  return storeAccounts(pending);
+}
+
+export async function importAccounts(file) {
+  if (/\.zip$/i.test(file)) return importZip(file);
+  const name = path.basename(file);
+  if (name.startsWith('._') || !accountFile.test(name)) {
+    throw new Error('Select a Grok *_auth.json file or an account backup ZIP.');
+  }
+  const info = fs.statSync(file);
+  if (!info.isFile()) throw new Error('Select an account file.');
+  if (info.size > maxTotal) throw new Error('Account backup exceeds 64 MiB.');
+  const data = fs.readFileSync(file);
+  parseGrokAuth(data, name);
+  return storeAccounts(new Map([[name, data]]));
+}
+
+function storeAccounts(pending) {
   const dir = accountsDir();
   fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
   const existing = new Set(fs.readdirSync(dir).map(name => name.toLowerCase()));

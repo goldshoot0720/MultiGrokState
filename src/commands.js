@@ -6,6 +6,7 @@ import path from 'node:path';
 
 import {
   readLiveAuth,
+  readJsonFile,
   primaryCredential,
   listCredentials,
   identityOf,
@@ -196,9 +197,8 @@ export function switchTo(name) {
     const available = accounts.map((a) => a.name).join(', ') || '(none)';
     throw new Error(`unknown account "${name}". Available: ${available}`);
   }
-  if (!target.credential) throw new Error(`account "${name}" has no usable credential`);
-
-  const auth = JSON.parse(fs.readFileSync(target.file, 'utf8'));
+  const auth = readJsonFile(target.file);
+  const credential = primaryCredential(auth);
   const live = readLiveAuth();
 
   // Preserve other identities already present in auth.json; only swap the
@@ -215,7 +215,7 @@ export function switchTo(name) {
     /* best effort */
   }
 
-  return { name, file: authJsonPath(), data: target.credential.data };
+  return { name, file: authJsonPath(), data: credential.data };
 }
 
 export { isActive, projectRoot };

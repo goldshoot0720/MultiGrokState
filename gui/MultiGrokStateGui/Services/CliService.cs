@@ -21,7 +21,7 @@ public class CliService
     /// Run a CLI command with stdout/stderr captured (non-interactive use).
     /// Returns stdout text. Throws on non-zero exit.
     /// </summary>
-    public async Task<string> RunCapturedAsync(string arguments, string? zipFile = null)
+    public async Task<string> RunCapturedAsync(string arguments, string? backupFile = null, string? deleteName = null)
     {
         var (cmd, args) = ResolveCommand(arguments);
         var psi = new ProcessStartInfo
@@ -40,7 +40,8 @@ public class CliService
         };
         psi.EnvironmentVariables["GROK_NO_UPDATE_CHECK"] = "1";
         // Pass the selected path outside cmd.exe syntax, including %, & and spaces.
-        if (zipFile != null) psi.EnvironmentVariables["MULTIGROKSTATE_ZIP_FILE"] = zipFile;
+        if (backupFile != null) psi.EnvironmentVariables["MULTIGROKSTATE_ZIP_FILE"] = backupFile;
+        if (deleteName != null) psi.EnvironmentVariables["MULTIGROKSTATE_DELETE_NAME"] = deleteName;
 
         using var proc = new Process { StartInfo = psi };
         proc.Start();

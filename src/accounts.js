@@ -11,9 +11,37 @@ import { authJsonPath, accountsDir, accountFilePath, accountNameFromFile } from 
  * there is exactly one entry.
  */
 
-export function readJsonFile(file) {
-  const text = fs.readFileSync(file, 'utf8');
-  return JSON.parse(text);
+function isGrokScope([scope, data]) {
+  if (!/^https:\/\/auth\.x\.ai::[^\s:]+$/u.test(scope) || !data || typeof data !== 'object' || Array.isArray(data)) return false;
+  const issuer = data.oidc_issuer;
+  if (issuer != null && issuer !== 'https://auth.x.ai' && issuer !== 'https://auth.x.ai/') return false;
+  const tokens = [data.key, data.refresh_token];
+  return tokens.every(value => value == null || typeof value === 'string') &&
+    tokens.some(value => value?.trim());
+}
+
+/** Validate the whole document before any entry is archived, switched or used for billing. */
+export function parseGrokAuth(text, filename, { allowEmpty = false } = {}) {
+  let auth;
+  try {
+    auth = JSON.parse(text.toString().replace(/^\uFEFF/, ''));
+  } catch {
+    // JSON.parse errors may quote part of a token.
+    throw new Error(`${filename}: Invalid credential JSON.`);
+  }
+  if (auth && (Object.hasOwn(auth, 'OPENAI_API_KEY') || auth.auth_mode === 'chatgpt' ||
+      auth.tokens?.id_token || auth.tokens?.access_token || auth.tokens?.refresh_token)) {
+    throw new Error(`${filename}: Codex credentials detected. Choose a Grok CLI account backup.`);
+  }
+  const entries = auth && typeof auth === 'object' && !Array.isArray(auth) ? Object.entries(auth) : null;
+  if (!entries || (!entries.length && !allowEmpty) || !entries.every(isGrokScope)) {
+    throw new Error(`${filename}: Expected a Grok CLI credential map with xAI account scopes.`);
+  }
+  return auth;
+}
+
+export function readJsonFile(file, options) {
+  return parseGrokAuth(fs.readFileSync(file, 'utf8'), path.basename(file), options);
 }
 
 /** Atomic + owner-only write, mirroring how the Grok CLI persists tokens. */
@@ -127,7 +155,7 @@ export function displayName(data) {
 export function readLiveAuth() {
   const file = authJsonPath();
   if (!fs.existsSync(file)) return null;
-  return readJsonFile(file);
+  return readJsonFile(file, { allowEmpty: true });
 }
 
 /** All archived accounts, newest metadata first, sorted by name. */
@@ -168,6 +196,8 @@ export function readAccount(name) {
 
 export function writeAccount(name, auth) {
   const file = accountFilePath(name);
+  // Login and forced logout may replace an archive. Protect a misplaced foreign account.
+  if (fs.existsSync(file)) readJsonFile(file);
   writeJsonFile(file, auth);
   return file;
 }
@@ -187,11 +217,16 @@ export function updateAccountCredential(name, data) {
   return acc.file;
 }
 
-export function deleteAccount(name) {
-  const file = accountFilePath(name);
-  if (!fs.existsSync(file)) return false;
-  fs.unlinkSync(file);
-  return true;
+export function deleteAccount(input, { exactName = false } = {}) {
+  const dir = accountsDir();
+  if (!fs.existsSync(dir)) return false;
+  // Match the listed name exactly. Sanitizing a typo or path could delete a different account.
+  const matches = fs.readdirSync(dir).filter(file => /_auth\.json$/i.test(file) &&
+    (accountNameFromFile(file) === input || (!exactName && file === input)));
+  if (!matches.length) return false;
+  if (matches.length > 1) throw new Error('Multiple archives match this name. Check the accounts directory.');
+  fs.unlinkSync(path.join(dir, matches[0]));
+  return matches[0];
 }
 
 /** True when the live auth.json holds the same identity as the named archive. */

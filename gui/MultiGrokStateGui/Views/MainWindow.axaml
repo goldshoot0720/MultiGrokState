@@ -24,7 +24,8 @@
                 <TextBlock Grid.Column="1" Text="MultiGrokState" FontSize="16" FontWeight="SemiBold"
                            Margin="9,0" VerticalAlignment="Center" />
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
-                    <Button Content="Import ZIP" Click="ImportZip" IsEnabled="{Binding !IsBusy}" />
+                    <Button Content="Import" Click="ImportAccounts" IsEnabled="{Binding !IsBusy}"
+                            ToolTip.Tip="Import a Grok account JSON file or a backup ZIP" />
                     <Button Content="Export ZIP" Click="ExportZip" IsEnabled="{Binding !IsBusy}"
                             ToolTip.Tip="Save an unencrypted backup of account credentials" />
                     <Button Classes="flat" Content="Check updates" Command="{Binding CheckUpdateCommand}" />
@@ -62,7 +63,7 @@
                                                 <TextBlock Classes="caption" Text="{Binding Status, StringFormat='Token {0}'}" />
                                             </WrapPanel>
                                         </StackPanel>
-                                        <Panel Grid.Column="1" VerticalAlignment="Center">
+                                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
                                             <Border IsVisible="{Binding IsActive}" CornerRadius="4" Padding="9,3"
                                                     Background="{DynamicResource AccentTint}">
                                                 <TextBlock Text="Active" Foreground="{DynamicResource AccentBrush}" FontSize="12" FontWeight="SemiBold" />
@@ -70,7 +71,9 @@
                                             <Button Content="Switch" CommandParameter="{Binding}" IsVisible="{Binding !IsActive}"
                                                     Command="{Binding $parent[Window].DataContext.SwitchCommand}"
                                                     IsEnabled="{Binding !$parent[Window].DataContext.IsBusy}" />
-                                        </Panel>
+                                            <Button Content="Delete…" Click="DeleteArchive"
+                                                    IsEnabled="{Binding !$parent[Window].DataContext.IsBusy}" />
+                                        </StackPanel>
                                     </Grid>
 
                                     <Grid IsVisible="{Binding HasUsage}" RowDefinitions="Auto,Auto"

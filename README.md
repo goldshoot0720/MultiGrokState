@@ -200,17 +200,26 @@ The Windows archive directory defaults to `%USERPROFILE%\.grok\accounts`.
 On macOS it is `~/.grok/accounts` (Finder → Go → Go to Folder).
 Run `MultiGrokState where` to see the effective path when using a custom Grok home.
 
-Use **Export ZIP** or **Import ZIP** in the desktop window, or run:
+Use **Export ZIP** to back up accounts. Choose **Import** to open one Grok
+`*_auth.json` file or a backup ZIP. The same commands are available in the CLI:
 
 ```sh
 MultiGrokState export "grok-accounts.zip"
 MultiGrokState import "grok-accounts.zip"
+MultiGrokState import "work_auth.json"
 ```
 
 The ZIP contains unencrypted login credentials. Keep it private. Import accepts
 `*_auth.json` files at the root or directly inside `accounts/`, skips existing
-account names and preserves the active session. To replace an existing output
-ZIP, use `export "grok-accounts.zip" -f`.
+account names and preserves the active session. Import validates every account
+before saving any files. Each account must use the Grok CLI's xAI scope format.
+A Codex credential file with the same filename causes the entire import to stop.
+To replace an existing output ZIP, use `export "grok-accounts.zip" -f`.
+
+To delete one archived file, choose **Delete…** on its account card and confirm
+the filename. This also works for misplaced Codex archives. The current Grok
+session and the original file you imported are preserved. In the CLI, run
+`MultiGrokState delete work --yes` to remove `work_auth.json` from the archive directory.
 
 ### `/login`
 

@@ -15,7 +15,10 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { pipeline } from 'node:stream/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import yazl from 'yazl';
+import { parseGrokAuth } from '../src/accounts.js';
 import { testUpdateDependencies } from './update-dependencies.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -264,6 +267,91 @@ async function main() {
     const repeated = await runGs(['import', backup], targetEnv);
     check('re-import preserves existing accounts', repeated.stdout.includes('skipped 4') && fs.readFileSync(sentinel, 'utf8') === '{}');
     check('existing ZIP requires explicit overwrite', (await runGs(['export', backup], sourceEnv)).status !== 0);
+
+    // Codex can use the very same archive name and has a nested refresh_token too.
+    const foreign = { auth_mode: 'chatgpt', tokens: { refresh_token: 'foreign-test-only' } };
+    const codexJson = JSON.stringify(foreign);
+    const grok = makeAuth('alpha', 'refresh-alpha');
+    const multiScope = { ...grok, 'https://auth.x.ai::second': { key: 'test-only' } };
+    check('multiple Grok scopes and optional issuer fields are accepted',
+      Object.keys(parseGrokAuth(JSON.stringify(multiScope), 'sample_auth.json')).length === 2);
+    for (const [label, invalid] of [
+      ['mixed Grok and Codex data', { ...grok, ...foreign }],
+      ['Codex API key format', { OPENAI_API_KEY: 'foreign-test-only' }],
+      ['wrong issuer scope', { 'https://example.invalid::client': { refresh_token: 'foreign-test-only' } }],
+      ['conflicting credential issuer', { 'https://auth.x.ai::client': { key: 'test-only', oidc_issuer: 'https://example.invalid' } }],
+    ]) {
+      let reason = '';
+      try { parseGrokAuth(JSON.stringify(invalid), 'sample_auth.json'); } catch (err) { reason = err.message; }
+      check('rejects ' + label, /Codex|Expected a Grok/.test(reason) && !reason.includes('test-only'));
+    }
+    const mixedZip = path.join(sandbox, 'mixed.zip');
+    const zip = new yazl.ZipFile();
+    zip.addBuffer(Buffer.from(JSON.stringify(grok)), 'accounts/new_auth.json');
+    zip.addBuffer(Buffer.from(codexJson), 'accounts/alpha_auth.json');
+    const savedZip = pipeline(zip.outputStream, fs.createWriteStream(mixedZip));
+    zip.end();
+    await savedZip;
+    const blockedImport = await runGs(['import', mixedZip], targetEnv);
+    check('a same-name Codex entry rejects the entire ZIP before writing',
+      blockedImport.status !== 0 && /alpha_auth\.json.*Codex/.test(blockedImport.stderr) &&
+      !blockedImport.stderr.includes('foreign-test-only') && fs.readFileSync(sentinel, 'utf8') === '{}' &&
+      !fs.existsSync(path.join(restore, 'accounts', 'new_auth.json')));
+
+    const foreignFile = path.join(restore, 'accounts', 'foreign_auth.json');
+    fs.writeFileSync(foreignFile, codexJson);
+    const usageForeign = await runGs(['usage', 'foreign', '--json'], targetEnv);
+    const [foreignRow] = JSON.parse(usageForeign.stdout);
+    check('quota skips a manually copied Codex account', foreignRow.ok === false && /Codex/.test(foreignRow.error));
+    const blockedSwitch = await runGs(['switch', 'foreign'], targetEnv);
+    const liveFile = path.join(restore, 'auth.json');
+    check('cannot switch to a Codex archive', blockedSwitch.status !== 0 && /Codex/.test(blockedSwitch.stderr) && !fs.existsSync(liveFile));
+    fs.writeFileSync(liveFile, codexJson);
+    const blockedLogout = await runGs(['logout', 'foreign', '-f'], targetEnv);
+    const blockedMerge = await runGs(['switch', 'beta'], targetEnv);
+    check('logout and switch preserve a misplaced live Codex session', blockedLogout.status !== 0 &&
+      blockedMerge.status !== 0 && fs.readFileSync(liveFile, 'utf8') === codexJson);
+    fs.writeFileSync(sentinel, JSON.stringify(grok));
+    const blockedExport = await runGs(['export', mixedZip, '-f'], targetEnv);
+    check('a Codex archive blocks export even with overwrite enabled', blockedExport.status !== 0 &&
+      /Codex/.test(blockedExport.stderr) && (await runGs(['import', mixedZip], targetEnv)).stderr === blockedImport.stderr);
+
+    const singleHome = path.join(sandbox, 'single-home');
+    const singleEnv = { ...sourceEnv, GROK_HOME: singleHome, GROK_STATE_HOME: singleHome };
+    const sourceDir = path.join(sandbox, 'JSON & 測試');
+    fs.mkdirSync(sourceDir);
+    const selected = path.join(sourceDir, 'work_auth.json');
+    const archived = path.join(singleHome, 'accounts', 'work_auth.json');
+    const liveSingle = path.join(singleHome, 'auth.json');
+    const grokBytes = '\uFEFF' + JSON.stringify(grok);
+    fs.writeFileSync(selected, grokBytes);
+    const single = await runGs(['import'], { ...singleEnv, MULTIGROKSTATE_ZIP_FILE: selected });
+    check('desktop selection imports one Grok JSON including its original bytes',
+      single.status === 0 && fs.readFileSync(archived, 'utf8') === grokBytes && !fs.existsSync(liveSingle));
+    check('single JSON import preserves owner-only permissions',
+      process.platform === 'win32' || (fs.statSync(archived).mode & 0o777) === 0o600);
+    fs.writeFileSync(selected, JSON.stringify(makeAuth('beta', 'different-test-token')));
+    check('same-name Grok JSON preserves the existing archive',
+      (await runGs(['import', selected], singleEnv)).stdout.includes('skipped 1') && fs.readFileSync(archived, 'utf8') === grokBytes);
+    fs.writeFileSync(selected, codexJson);
+    const wrongSingle = await runGs(['import', selected], singleEnv);
+    check('same-name single Codex JSON is rejected before duplicate handling',
+      wrongSingle.status !== 0 && /Codex/.test(wrongSingle.stderr) && fs.readFileSync(archived, 'utf8') === grokBytes);
+    const liveImport = await runGs(['import', path.join(sourceDir, 'auth.json')], singleEnv);
+    check('live auth.json is not an importable archive filename', liveImport.status !== 0 && /_auth\.json/.test(liveImport.stderr));
+
+    await runGs(['switch', 'work'], singleEnv);
+    const activeBytes = fs.readFileSync(liveSingle);
+    const canceled = await runGs(['delete', 'work'], singleEnv);
+    const outside = await runGs(['delete', '../work', '--yes'], singleEnv);
+    check('delete requires confirmation and an exact archive name',
+      canceled.status !== 0 && outside.status !== 0 && fs.existsSync(archived));
+    const deleted = await runGs(['delete', '--yes'], { ...singleEnv, MULTIGROKSTATE_DELETE_NAME: 'work' });
+    check('confirmed deletion removes only the selected archive and preserves the live session and original',
+      deleted.status === 0 && !fs.existsSync(archived) && fs.readFileSync(liveSingle).equals(activeBytes) && fs.existsSync(selected));
+    const cleanForeign = await runGs(['delete', 'foreign', '--yes'], targetEnv);
+    check('a previously misplaced Codex archive can be deleted without parsing it',
+      cleanForeign.status === 0 && !fs.existsSync(foreignFile) && fs.readFileSync(liveFile, 'utf8') === codexJson);
     try {
       testUpdateDependencies(root, sandbox);
       check('CLI updates install and repair the packages required for ZIP export', true);

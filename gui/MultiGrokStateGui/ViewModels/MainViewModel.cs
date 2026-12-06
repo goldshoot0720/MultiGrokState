@@ -48,7 +48,28 @@ public partial class MainViewModel : ViewModelBase
 
     // ── Commands ────────────────────────────────────────────────────
 
-    public async Task TransferZipAsync(string path, bool importing)
+    public async Task DeleteArchiveAsync(AccountViewModel account)
+    {
+        if (IsBusy || account.Name == null) return;
+        IsBusy = true;
+        try
+        {
+            var result = await _cli.RunCapturedAsync("delete --yes", deleteName: account.Name);
+            Accounts.Remove(account);
+            IsEmpty = Accounts.Count == 0;
+            StatusText = result.Trim();
+        }
+        catch (Exception ex)
+        {
+            StatusText = ex.Message;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    public async Task TransferAccountsAsync(string path, bool importing)
     {
         if (IsBusy) return;
         IsBusy = true;
