@@ -502,6 +502,8 @@ function cmdHelp() {
       ['login [name]', 'Open Grok login and archive the session'],
       ['logout [name] [-f]', 'Archive and sign out (-f replaces an existing archive)'],
       ['switch <name>', 'Activate an archived session'],
+      ['export <file.zip> [-f]', 'Back up accounts to an unencrypted ZIP (-f replaces the ZIP)'],
+      ['import <file.zip>', 'Restore accounts from ZIP, skipping existing names'],
       ['list', 'Show saved accounts and token status'],
     ]],
     ['Quota', [
@@ -553,6 +555,16 @@ export async function runCli(argv) {
   }
 
   switch (cmd) {
+    case 'export':
+    case 'import': {
+      const replace = cmd === 'export' && rest.at(-1) === '-f';
+      const args = replace ? rest.slice(0, -1) : rest;
+      const file = args[0] ?? process.env.MULTIGROKSTATE_ZIP_FILE;
+      if (args.length > 1 || !file || !/\.zip$/i.test(file)) throw new Error('Specify a .zip file for ' + cmd + '.');
+      const { exportZip, importZip } = await import('./backup.js');
+      console.log(cmd === 'export' ? await exportZip(file, replace) : await importZip(file));
+      return;
+    }
     case 'login':
     case 'add':
       return cmdLogin(rest);

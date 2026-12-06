@@ -24,6 +24,9 @@
                 <TextBlock Grid.Column="1" Text="MultiGrokState" FontSize="16" FontWeight="SemiBold"
                            Margin="9,0" VerticalAlignment="Center" />
                 <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="4">
+                    <Button Content="Import ZIP" Click="ImportZip" IsEnabled="{Binding !IsBusy}" />
+                    <Button Content="Export ZIP" Click="ExportZip" IsEnabled="{Binding !IsBusy}"
+                            ToolTip.Tip="Save an unencrypted backup of account credentials" />
                     <Button Classes="flat" Content="Check updates" Command="{Binding CheckUpdateCommand}" />
                     <Button Content="Update" Command="{Binding UpdateCommand}" />
                 </StackPanel>

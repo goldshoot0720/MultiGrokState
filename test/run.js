@@ -247,6 +247,22 @@ async function main() {
     );
 
     console.log('\x1b[1m1. list\x1b[0m');
+    const backup = path.join(sandbox, '帳號 & backup.zip');
+    const restore = path.join(sandbox, 'restored');
+    const sourceEnv = { ...MOCK_ENDPOINTS, GROK_STATE_HOME: sandbox, GROK_NO_UPDATE_CHECK: '1' };
+    const targetEnv = { ...sourceEnv, GROK_HOME: restore, GROK_STATE_HOME: restore };
+    const exported = await runGs(['export', backup], sourceEnv);
+    check('exports accounts to ZIP', exported.status === 0 && fs.existsSync(backup), exported.stderr);
+    const restored = await runGs(['import', backup], targetEnv);
+    check('restores accounts across Grok homes', restored.status === 0 && restored.stdout.includes('Imported 4'), restored.stderr);
+    check('backup preserves credential bytes', fs.readFileSync(path.join(restore, 'accounts', 'alpha_auth.json')).equals(
+      fs.readFileSync(path.join(accountsDir, 'alpha_auth.json'))));
+    check('restore leaves the live session alone', !fs.existsSync(path.join(restore, 'auth.json')));
+    const sentinel = path.join(restore, 'accounts', 'alpha_auth.json');
+    fs.writeFileSync(sentinel, '{}');
+    const repeated = await runGs(['import', backup], targetEnv);
+    check('re-import preserves existing accounts', repeated.stdout.includes('skipped 4') && fs.readFileSync(sentinel, 'utf8') === '{}');
+    check('existing ZIP requires explicit overwrite', (await runGs(['export', backup], sourceEnv)).status !== 0);
     const list = await runGs(['list']);
     check('lists every archive', ['alpha', 'beta', 'gamma', 'delta'].every((n) => list.stdout.includes(n)), list.stdout);
     check('alpha marked active (matches live auth.json)', /▶.*alpha/s.test(list.stdout), list.stdout);

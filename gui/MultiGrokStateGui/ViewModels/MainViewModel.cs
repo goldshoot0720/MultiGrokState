@@ -48,6 +48,30 @@ public partial class MainViewModel : ViewModelBase
 
     // ── Commands ────────────────────────────────────────────────────
 
+    public async Task TransferZipAsync(string path, bool importing)
+    {
+        if (IsBusy) return;
+        IsBusy = true;
+        try
+        {
+            var summary = await _cli.RunCapturedAsync(importing ? "import" : "export -f", path);
+            if (importing)
+            {
+                IsBusy = false;
+                await RefreshAsync();
+            }
+            StatusText = summary.Trim();
+        }
+        catch (Exception ex)
+        {
+            StatusText = ex.Message;
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
     [RelayCommand]
     private async Task RefreshAsync()
     {

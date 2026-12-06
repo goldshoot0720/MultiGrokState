@@ -98,7 +98,7 @@ PowerShell options — run it as a script block if you need to pass them:
 
 ```bash
 cd D:/CODE/MultiGrokState
-npm install              # only dependency is chalk
+npm install
 npm link                 # registers `MultiGrokState` globally
 MultiGrokState           # show help
 ```
@@ -191,6 +191,24 @@ blob. Every signed-in identity gets its own entry:
 
 The `scope_key` is `<issuer>::<client_id>`. The access token in `key` is a JWT
 whose payload carries `exp`, `tier`, `team_id` and `scope`.
+
+### ZIP backups
+
+The Windows archive directory defaults to `%USERPROFILE%\.grok\accounts`.
+On macOS it is `~/.grok/accounts` (Finder → Go → Go to Folder).
+Run `MultiGrokState where` to see the effective path when using a custom Grok home.
+
+Use **Export ZIP** or **Import ZIP** in the desktop window, or run:
+
+```sh
+MultiGrokState export "grok-accounts.zip"
+MultiGrokState import "grok-accounts.zip"
+```
+
+The ZIP contains unencrypted login credentials. Keep it private. Import accepts
+`*_auth.json` files at the root or directly inside `accounts/`, skips existing
+account names and preserves the active session. To replace an existing output
+ZIP, use `export "grok-accounts.zip" -f`.
 
 ### `/login`
 
