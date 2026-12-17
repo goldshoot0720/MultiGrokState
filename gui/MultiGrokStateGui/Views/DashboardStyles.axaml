@@ -1,0 +1,172 @@
+<Styles xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Style Selector="Border.header">
+        <Setter Property="Background" Value="{StaticResource HeaderBrush}" />
+    </Style>
+    <Style Selector="Border.header Button:not(.primary)">
+        <Setter Property="Background" Value="#1B1B20" />
+        <Setter Property="BorderBrush" Value="#424248" />
+        <Setter Property="Foreground" Value="White" />
+    </Style>
+    <Style Selector="Border.header Path.icon"><Setter Property="Stroke" Value="{StaticResource BannerTextBrush}" /></Style>
+    <Style Selector="Border.header Button:not(.primary):pointerover:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="#323238" />
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="BorderBrush" Value="#63636C" />
+    </Style>
+    <Style Selector="Border.header Button:disabled /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="#1B1B20" />
+        <Setter Property="BorderBrush" Value="#36363E" />
+        <Setter Property="Foreground" Value="#ACADB7" />
+    </Style>
+    <Style Selector="Border.header Button:disabled TextBlock"><Setter Property="Foreground" Value="#ACADB7" /></Style>
+    <Style Selector="Border.header Button:disabled Path.icon"><Setter Property="Opacity" Value="0.65" /></Style>
+    <Style Selector="Grid.dashboard">
+        <Setter Property="Margin" Value="28,24,28,20" />
+        <Setter Property="RowSpacing" Value="20" />
+        <Setter Property="MaxWidth" Value="1320" />
+    </Style>
+    <Style Selector="Border.banner">
+        <Setter Property="Background" Value="{StaticResource BannerBrush}" />
+        <Setter Property="CornerRadius" Value="16" />
+        <Setter Property="ClipToBounds" Value="True" />
+        <Setter Property="Height" Value="140" />
+    </Style>
+    <Style Selector="Grid.summary">
+        <Setter Property="Margin" Value="28,18" />
+        <Setter Property="ColumnSpacing" Value="22" />
+    </Style>
+    <Style Selector="Border.banner TextBlock"><Setter Property="Foreground" Value="White" /></Style>
+    <Style Selector="Ellipse.session"><Setter Property="Fill" Value="#5DE2B9" /></Style>
+    <Style Selector="Ellipse.session.warning"><Setter Property="Fill" Value="#FFC86B" /></Style>
+    <Style Selector="Border.banner TextBlock.meta, Border.banner Path.icon">
+        <Setter Property="Opacity" Value="0.95" />
+    </Style>
+    <Style Selector="Border.banner TextBlock.meta"><Setter Property="Foreground" Value="{StaticResource BannerTextBrush}" /></Style>
+    <Style Selector="Border.banner TextBlock.email"><Setter Property="FontSize" Value="13" /></Style>
+    <Style Selector="Border.banner Path.icon"><Setter Property="Stroke" Value="{StaticResource BannerTextBrush}" /></Style>
+    <Style Selector="Border.banner Button.copy:pointerover:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="#30FFFFFF" />
+    </Style>
+    <Style Selector="Grid.gaugeCell"><Setter Property="ColumnSpacing" Value="13" /></Style>
+    <Style Selector="Viewbox.gauge"><Setter Property="Width" Value="76" /></Style>
+    <Style Selector="Arc.meter"><Setter Property="Stroke" Value="#69DFD1" /></Style>
+    <Style Selector="Arc.meter.warning"><Setter Property="Stroke" Value="#FFC86B" /></Style>
+    <Style Selector="Arc.meter.critical"><Setter Property="Stroke" Value="#FF8387" /></Style>
+
+    <Style Selector="Button.tab">
+        <Setter Property="MinHeight" Value="36" />
+        <Setter Property="FontSize" Value="14" />
+        <Setter Property="Padding" Value="11,6" />
+        <Setter Property="CornerRadius" Value="8" />
+    </Style>
+    <Style Selector="Button.tab.selected">
+        <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+        <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Border.counter">
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="Background" Value="#100D2648" />
+        <Setter Property="MinWidth" Value="20" />
+        <Setter Property="Padding" Value="5,1" />
+    </Style>
+    <Style Selector="Border.counter TextBlock">
+        <Setter Property="HorizontalAlignment" Value="Center" />
+        <Setter Property="FontSize" Value="12" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Border.counter.alert"><Setter Property="Background" Value="#FFE9CD" /></Style>
+    <Style Selector="Border.counter.alert TextBlock"><Setter Property="Foreground" Value="#934E06" /></Style>
+    <Style Selector="Button.selected Border.counter">
+        <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+    </Style>
+    <Style Selector="Button.selected Border.counter TextBlock"><Setter Property="Foreground" Value="White" /></Style>
+    <Style Selector="TextBox.search">
+        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="BorderBrush" Value="{StaticResource ControlLineBrush}" />
+        <Setter Property="Background" Value="White" />
+        <Setter Property="PlaceholderForeground" Value="{StaticResource MutedBrush}" />
+        <Setter Property="FontSize" Value="13" />
+        <Setter Property="Height" Value="36" />
+        <Setter Property="Width" Value="248" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="Border.account">
+        <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+        <Setter Property="BorderThickness" Value="0,0,0,1" />
+        <Setter Property="Padding" Value="20,14,14,14" />
+        <Setter Property="MinHeight" Value="86" />
+    </Style>
+    <Style Selector="Border.account.active">
+        <Setter Property="Background" Value="#F6FAFF" />
+    </Style>
+    <Style Selector="Border.account:pointerover"><Setter Property="Background" Value="#F0F5FC" /></Style>
+    <Style Selector="Grid.columns"><Setter Property="ColumnSpacing" Value="24" /></Style>
+    <Style Selector="Border.avatar">
+        <Setter Property="Width" Value="40" />
+        <Setter Property="Height" Value="40" />
+        <Setter Property="CornerRadius" Value="20" />
+        <Setter Property="Margin" Value="0,0,12,0" />
+        <Setter Property="Background" Value="#DEEAFF" />
+    </Style>
+    <Style Selector="Border.avatar TextBlock"><Setter Property="Foreground" Value="#2857AE" /></Style>
+    <Style Selector="Border.avatar[Tag=1]"><Setter Property="Background" Value="#EAE3FD" /></Style>
+    <Style Selector="Border.avatar[Tag=1] TextBlock"><Setter Property="Foreground" Value="#7251A6" /></Style>
+    <Style Selector="Border.avatar[Tag=2]"><Setter Property="Background" Value="#D4F2EB" /></Style>
+    <Style Selector="Border.avatar[Tag=2] TextBlock"><Setter Property="Foreground" Value="#146555" /></Style>
+    <Style Selector="Border.avatar[Tag=3]"><Setter Property="Background" Value="#FFE8D6" /></Style>
+    <Style Selector="Border.avatar[Tag=3] TextBlock"><Setter Property="Foreground" Value="#945026" /></Style>
+    <Style Selector="Border.avatar[Tag=4]"><Setter Property="Background" Value="#F9DFEA" /></Style>
+    <Style Selector="Border.avatar[Tag=4] TextBlock"><Setter Property="Foreground" Value="#973159" /></Style>
+    <Style Selector="StackPanel.status"><Setter Property="Width" Value="124" /></Style>
+    <Style Selector="Ellipse.token"><Setter Property="Fill" Value="{StaticResource MutedBrush}" /></Style>
+    <Style Selector="Ellipse.token.healthy"><Setter Property="Fill" Value="#1AAF81" /></Style>
+    <Style Selector="Ellipse.token.warning"><Setter Property="Fill" Value="#E49A25" /></Style>
+    <Style Selector="Panel.action"><Setter Property="Width" Value="94" /></Style>
+    <Style Selector="Button.switch"><Setter Property="Padding" Value="8,5" /></Style>
+    <Style Selector="ToggleButton.details">
+        <Setter Property="Width" Value="28" />
+        <Setter Property="Height" Value="30" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+        <Setter Property="CornerRadius" Value="6" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+    <Style Selector="ToggleButton.details:checked /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+        <Setter Property="BorderBrush" Value="Transparent" />
+    </Style>
+    <Style Selector="ToggleButton.details:checked Path.icon"><Setter Property="RenderTransform" Value="rotate(180deg)" /></Style>
+
+    <Style Selector="StackPanel.balance"><Setter Property="Width" Value="124" /></Style>
+    <Style Selector="TextBlock.shortPeriod"><Setter Property="IsVisible" Value="False" /></Style>
+    <Style Selector="Window.narrow TextBlock.fullPeriod"><Setter Property="IsVisible" Value="False" /></Style>
+    <Style Selector="Window.narrow TextBlock.shortPeriod"><Setter Property="IsVisible" Value="True" /></Style>
+    <Style Selector="Viewbox.waves"><Setter Property="Margin" Value="0,36,0,0" /></Style>
+    <Style Selector="Window.compact Viewbox.waves"><Setter Property="Margin" Value="0,55,0,0" /></Style>
+    <Style Selector="Window.compact StackPanel.balance, Window.compact StackPanel.total, Window.compact Border.divider">
+        <Setter Property="IsVisible" Value="False" />
+    </Style>
+    <Style Selector="Window.compact Grid.dashboard">
+        <Setter Property="Margin" Value="16" />
+        <Setter Property="RowSpacing" Value="14" />
+    </Style>
+    <Style Selector="Window.compact Grid.summary">
+        <Setter Property="Margin" Value="18,12" />
+        <Setter Property="ColumnSpacing" Value="12" />
+    </Style>
+    <Style Selector="Window.compact Border.banner"><Setter Property="Height" Value="116" /></Style>
+    <Style Selector="Window.compact Grid.gaugeCell"><Setter Property="ColumnSpacing" Value="8" /></Style>
+    <Style Selector="Window.compact Viewbox.gauge"><Setter Property="Width" Value="58" /></Style>
+    <Style Selector="Window.compact TextBox.search"><Setter Property="Width" Value="150" /></Style>
+    <Style Selector="Window.compact Button.tab"><Setter Property="Padding" Value="6,5" /></Style>
+    <Style Selector="Window.compact Border.account"><Setter Property="Padding" Value="12,11,8,11" /><Setter Property="MinHeight" Value="78" /></Style>
+    <Style Selector="Window.compact Border.avatar, Window.compact Path.switch"><Setter Property="IsVisible" Value="False" /></Style>
+    <Style Selector="Window.compact Grid.columns"><Setter Property="ColumnSpacing" Value="12" /></Style>
+    <Style Selector="Window.compact StackPanel.status"><Setter Property="Width" Value="108" /></Style>
+    <Style Selector="Window.compact Panel.action"><Setter Property="Width" Value="70" /></Style>
+</Styles>

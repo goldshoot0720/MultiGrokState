@@ -13,6 +13,12 @@ public class UsageInfo
     [JsonPropertyName("email")]
     public string? Email { get; set; }
 
+    [JsonPropertyName("status")]
+    public string? Status { get; set; }
+
+    [JsonPropertyName("expiresAt")]
+    public long? ExpiresAt { get; set; }
+
     [JsonPropertyName("ok")]
     public bool Ok { get; set; }
 
@@ -49,6 +55,9 @@ public class UsageInfo
 
 public class MonthlyUsageInfo
 {
+    [JsonPropertyName("noCapReported")]
+    public bool NoCapReported { get; set; }
+
     [JsonPropertyName("creditUsagePercent")]
     public double? CreditUsagePercent { get; set; }
 

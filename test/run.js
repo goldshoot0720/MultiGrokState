@@ -255,6 +255,22 @@ async function main() {
     const restore = path.join(sandbox, 'restored');
     const sourceEnv = { ...MOCK_ENDPOINTS, GROK_STATE_HOME: sandbox, GROK_NO_UPDATE_CHECK: '1' };
     const targetEnv = { ...sourceEnv, GROK_HOME: restore, GROK_STATE_HOME: restore };
+    if (process.platform !== 'win32') {
+      const loginHome = path.join(sandbox, 'login-test');
+      fs.mkdirSync(loginHome);
+      const fakeGrok = path.join(loginHome, 'grok');
+      fs.writeFileSync(fakeGrok, '#!/bin/sh\nprintf "%s" "$*" > "$GROK_HOME/args"\n', { mode: 0o700 });
+      fs.writeFileSync(path.join(loginHome, 'auth.json'), JSON.stringify(makeAuth('demo', 'demo')));
+      for (const gui of ['1', '0']) {
+        const login = await runGs(['login'], {
+          ...sourceEnv, GROK_BIN: fakeGrok, GROK_HOME: loginHome, GROK_STATE_HOME: loginHome, MULTIGROKSTATE_GUI: gui,
+        });
+        const expected = gui === '1' ? 'login --oauth' : 'login';
+        check(`Grok receives ${expected} for ${gui === '1' ? 'desktop' : 'CLI'} sign-in`,
+          login.status === 0 && fs.readFileSync(path.join(loginHome, 'args'), 'utf8') === expected &&
+          fs.existsSync(path.join(loginHome, 'accounts', 'demo_auth.json')));
+      }
+    }
     const exported = await runGs(['export', backup], sourceEnv);
     check('exports accounts to ZIP', exported.status === 0 && fs.existsSync(backup), exported.stderr);
     const restored = await runGs(['import', backup], targetEnv);
@@ -429,6 +445,7 @@ async function main() {
     }
     check('usage --json is valid JSON', Array.isArray(usageData) && usageData.length === 4, usageJson.stdout);
     const alphaU = usageData.find((u) => u.name === 'alpha') || {};
+    check('usage includes the renewed token status', alphaU.status === 'valid' && alphaU.expiresAt > Date.now());
     check('usage --json reports alpha weekly 83.5', alphaU.ok === true && alphaU.creditUsagePercent === 83.5, JSON.stringify(alphaU));
     check(
       'usage --json carries the monthly window',
@@ -439,6 +456,7 @@ async function main() {
     check('usage --json carries productUsage', alphaU.productUsage && alphaU.productUsage['grok-build'] === 83.5, JSON.stringify(alphaU.productUsage));
     check('usage --json carries the weekly reset', alphaU.periodEnd === '2026-10-18T13:37:26.239595+00:00', String(alphaU.periodEnd));
     const betaU = usageData.find((u) => u.name === 'beta') || {};
+    check('usage reports a monthly window without a cap', betaU.monthly?.noCapReported === true);
     check('usage --json flags a no-cap window', betaU.noCapReported === true, JSON.stringify(betaU));
     check('usage --json surfaces per-account errors', usageData.every((u) => 'ok' in u && 'error' in u), usageJson.stdout);
 

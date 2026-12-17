@@ -12,7 +12,7 @@ sealed class Program
     public static int Main(string[] args)
     {
         // A misconfigured CLI path can point straight back at this GUI.
-        if (args is ["list" or "usage" or "switch" or "update" or "login" or "logout" or "import" or "export" or "delete", ..])
+        if (args is ["list" or "usage" or "switch" or "update" or "login" or "logout" or "import" or "export" or "delete" or "where", ..])
         {
             Console.Error.WriteLine("The desktop app received a CLI command. Set MULTIGROKSTATE_CLI to the CLI executable.");
             return 2;

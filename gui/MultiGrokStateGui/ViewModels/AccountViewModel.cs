@@ -1,8 +1,10 @@
-using System.Text;
+using System.Globalization;
 using CommunityToolkit.Mvvm.ComponentModel;
 using MultiGrokStateGui.Models;
 
 namespace MultiGrokStateGui.ViewModels;
+
+public sealed record ProductUsageItem(string Product, string PercentText);
 
 /// <summary>
 /// Per-account display item that merges <see cref="AccountInfo"/> and
@@ -10,180 +12,174 @@ namespace MultiGrokStateGui.ViewModels;
 /// </summary>
 public partial class AccountViewModel : ObservableObject
 {
-    // ── Raw identity ────────────────────────────────────────────────
+    public AccountViewModel(AccountInfo info)
+    {
+        Name = info.Name;
+        Email = info.Email;
+        DisplayName = info.DisplayName;
+        ApplyAccount(info);
+    }
 
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Identity))]
-    private string? _name;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Identity))]
-    private string? _email;
-
-    [ObservableProperty]
-    private string? _displayName;
+    public string? Name { get; }
+    public string? Email { get; }
+    public string? DisplayName { get; }
+    public string ArchiveLabel => $"{Name}_auth.json";
 
     // ── Token status ────────────────────────────────────────────────
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(StatusDisplay))]
+    [NotifyPropertyChangedFor(nameof(IsWarningOrExpired))]
+    [NotifyPropertyChangedFor(nameof(IsHealthy))]
+    [NotifyPropertyChangedFor(nameof(IsTokenWarning))]
+    [NotifyPropertyChangedFor(nameof(AlertLabel))]
     private string? _status = "unknown";
 
     [ObservableProperty]
     private bool _isActive;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ExpiryText))]
+    [NotifyPropertyChangedFor(nameof(HasExpiry))]
     private long? _expiresAt;
 
-    // ── Weekly usage ────────────────────────────────────────────────
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(ErrorMaxLines))]
+    private bool _isExpanded;
+
+    public int ErrorMaxLines => IsExpanded ? 0 : 2;
+
+    public string AvatarText
+    {
+        get
+        {
+            var source = (HasDisplayName ? DisplayName : Name)?.Trim();
+            if (string.IsNullOrEmpty(source)) return "?";
+            var parts = source.Split([' ', '.', '-', '_'], StringSplitOptions.RemoveEmptyEntries);
+            var initials = parts.Length < 2 ? StringInfo.GetNextTextElement(source) :
+                StringInfo.GetNextTextElement(parts[0]) + StringInfo.GetNextTextElement(parts[^1]);
+            return initials.ToUpperInvariant();
+        }
+    }
+
+    // Keep the same tint across refreshes, searches and changes in sort order.
+    public string AvatarTone => (Name ?? "").Aggregate(0, (n, c) => (n * 31 + c) % 5).ToString(CultureInfo.InvariantCulture);
+
+    // ── Rate-limit windows ──────────────────────────────────────────
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PercentText))]
-    [NotifyPropertyChangedFor(nameof(PercentValue))]
-    private double? _weeklyPercent;
+    [NotifyPropertyChangedFor(nameof(HasWindows))]
+    [NotifyPropertyChangedFor(nameof(HasLimitReached))]
+    [NotifyPropertyChangedFor(nameof(IsWarningOrExpired))]
+    [NotifyPropertyChangedFor(nameof(AlertLabel))]
+    private IReadOnlyList<WindowViewModel> _windows = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(AllowanceText))]
-    private double? _limit;
+    [NotifyPropertyChangedFor(nameof(HasProductUsage))]
+    private IReadOnlyList<ProductUsageItem> _productUsageItems = [];
 
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(AllowanceText))]
-    private double? _used;
-
-    // ── Monthly usage ───────────────────────────────────────────────
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasMonthly))]
-    [NotifyPropertyChangedFor(nameof(MonthlyPercentText))]
-    [NotifyPropertyChangedFor(nameof(MonthlyAllowanceText))]
-    private double? _monthlyPercent;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasMonthly))]
-    [NotifyPropertyChangedFor(nameof(MonthlyAllowanceText))]
-    private double? _monthlyLimit;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasMonthly))]
-    [NotifyPropertyChangedFor(nameof(MonthlyAllowanceText))]
-    private double? _monthlyUsed;
-
-    // ── Period / state ──────────────────────────────────────────────
-
-    [ObservableProperty]
-    private string? _periodType;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(ResetText))]
-    private string? _periodEnd;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(HasError))]
-    private string? _error;
-
-    [ObservableProperty]
-    private bool _isLoading;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(PercentText))]
-    private bool _hasUsage;
-
-    [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(UsageNote))]
-    [NotifyPropertyChangedFor(nameof(HasUsageNote))]
     private bool _noCapReported;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(BalanceText))]
     private double? _prepaidBalance;
 
-    public string? Identity => string.IsNullOrWhiteSpace(Email) ? Name : Email;
+    public string BalanceText => PrepaidBalance?.ToString("0.##") ?? "—";
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasError))]
+    [NotifyPropertyChangedFor(nameof(IsWarningOrExpired))]
+    [NotifyPropertyChangedFor(nameof(AlertLabel))]
+    [NotifyPropertyChangedFor(nameof(QuotaUnavailable))]
+    [NotifyPropertyChangedFor(nameof(ShowFetchingUsage))]
+    private string? _error;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(QuotaUnavailable))]
+    [NotifyPropertyChangedFor(nameof(ShowFetchingUsage))]
+    private bool _isLoading;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(QuotaUnavailable))]
+    [NotifyPropertyChangedFor(nameof(ShowFetchingUsage))]
+    private bool _hasUsage;
+
+    public bool QuotaUnavailable => !IsLoading && !HasUsage && !HasError;
+    public bool ShowFetchingUsage => IsLoading && !HasUsage && !HasError;
+    public string AlertLabel => IsTokenWarning ? StatusDisplay :
+        HasLimitReached ? "Limit reached" : HasError ? "Usage error" : "";
+
+    public string StatusDisplay => string.IsNullOrWhiteSpace(Status) ? "Unknown" :
+        char.ToUpperInvariant(Status[0]) + Status[1..];
+
+    public bool IsHealthy => string.Equals(Status, "valid", StringComparison.OrdinalIgnoreCase);
+
+    public bool IsWarningOrExpired => HasError || HasLimitReached || IsTokenWarning;
+
+    public bool IsTokenWarning =>
+        string.Equals(Status, "expiring", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(Status, "expired", StringComparison.OrdinalIgnoreCase) ||
+        string.Equals(Status, "invalid", StringComparison.OrdinalIgnoreCase);
+
+    public bool HasEmail => !string.IsNullOrWhiteSpace(Email);
+
+    public bool HasDisplayName =>
+        !string.IsNullOrWhiteSpace(DisplayName) &&
+        !string.Equals(DisplayName.Trim(), Email?.Trim(), StringComparison.OrdinalIgnoreCase) &&
+        !string.Equals(DisplayName.Trim(), Name?.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    public bool HasExpiry => ExpiresAt != null;
 
     /// <summary>
-    /// A plan with no reported allowance renders "0.0%" (like the Grok CLI),
-    /// never a blank dash, so the bar never looks broken.
+    /// Compact token expiry for the status column.
     /// </summary>
-    public string PercentText
+    public string ExpiryText
     {
         get
         {
-            if (WeeklyPercent.HasValue) return $"{WeeklyPercent:F1}%";
-            if (HasUsage) return "0.0%";
-            return "\u2014";
-        }
-    }
-
-    public double PercentValue => WeeklyPercent ?? 0;
-
-    public string? MonthlyPercentText =>
-        MonthlyPercent.HasValue ? $"{MonthlyPercent:F1}%" : null;
-
-    public bool HasMonthly =>
-        MonthlyPercent.HasValue || MonthlyLimit.HasValue || MonthlyUsed.HasValue;
-
-    public string MonthlyAllowanceText
-    {
-        get
-        {
-            if (!HasMonthly) return string.Empty;
-            if (MonthlyLimit == null || MonthlyLimit == 0)
+            if (ExpiresAt == null) return string.Empty;
+            var ms = ExpiresAt.Value - DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+            if (ms <= 0)
             {
-                return MonthlyUsed.HasValue ? $"used {MonthlyUsed:0.##}" : string.Empty;
+                var m = -ms / 60_000;
+                if (m == 0) return "Just expired";
+                if (m >= 1440) return $"Expired {m / 1440}d ago";
+                return m < 60 ? $"Expired {m}m ago" : $"Expired {m / 60}h ago";
             }
-            return $"{MonthlyUsed ?? 0} / {MonthlyLimit}";
+            if (ms < 60_000) return "Expires in <1m";
+            var secs = ms / 1000;
+            var h = secs / 3600;
+            var mm = (secs % 3600) / 60;
+            if (h >= 24) return $"Expires in {h / 24}d {h % 24}h";
+            if (h > 0) return $"Expires in {h}h {mm}m";
+            return $"Expires in {mm}m";
         }
     }
 
-    public string ResetText
+    public bool UpdateCountdowns(long now)
     {
-        get
+        var before = Status;
+        if (ExpiresAt is long expiry)
         {
-            if (string.IsNullOrWhiteSpace(PeriodEnd)) return string.Empty;
-            if (DateTimeOffset.TryParse(PeriodEnd, out var dto))
-            {
-                var local = dto.ToLocalTime();
-                var remaining = local - DateTimeOffset.Now;
-                if (remaining <= TimeSpan.Zero) return "resets now";
-
-                var sb = new StringBuilder("Resets: ");
-                sb.Append(local.ToString("MMM d, HH:mm"));
-
-                if (remaining.TotalDays >= 1)
-                    sb.Append($" (in {(int)remaining.TotalDays}d {remaining.Hours}h)");
-                else if (remaining.TotalHours >= 1)
-                    sb.Append($" (in {remaining.Hours}h {remaining.Minutes}m)");
-                else
-                    sb.Append($" (in {remaining.Minutes}m)");
-
-                return sb.ToString();
-            }
-            return string.Empty;
+            // Match tokenStatus's two-minute warning without contacting the CLI.
+            if (Status is "valid" or "expiring")
+                Status = expiry <= now ? "expired" : expiry - now <= 120_000 ? "expiring" : "valid";
+            OnPropertyChanged(nameof(ExpiryText));
         }
+        foreach (var window in Windows) window.UpdateCountdown();
+        return before != Status;
     }
 
+    public bool HasWindows => Windows.Count > 0;
+
+    public bool HasProductUsage => ProductUsageItems.Count > 0;
+    public bool HasLimitReached => Windows.Any(w => w.UsedPercent >= 100);
     public bool HasError => !string.IsNullOrWhiteSpace(Error);
-
-    public string AllowanceText
-    {
-        get
-        {
-            if (Limit == null && Used == null) return string.Empty;
-            var used = Used ?? 0;
-            if (Limit == null || Limit == 0) return $"used {used} \u00B7 no cap";
-            return $"{used} / {Limit}";
-        }
-    }
-
-    public string UsageNote =>
-        NoCapReported ? "plan reports no usage for this window (bar shown at 0%)" : string.Empty;
-
-    public bool HasUsageNote => NoCapReported;
-
-    // ── Update from CLI JSON models ─────────────────────────────────
+    public double? RemainingPercent => Windows.Min(w => w.RemainingPercent);
 
     public void ApplyAccount(AccountInfo info)
     {
-        Name = info.Name;
-        Email = info.Email;
-        DisplayName = info.DisplayName;
         Status = info.Status ?? "unknown";
         IsActive = info.IsActive;
         ExpiresAt = info.ExpiresAt;
@@ -191,28 +187,36 @@ public partial class AccountViewModel : ObservableObject
 
     public void ApplyUsage(UsageInfo info)
     {
+        HasUsage = info.Ok;
+        IsLoading = false;
+        Error = info.Ok ? null : info.Error ?? "Usage unavailable";
+        if (info.Ok && info.Status != null)
+        {
+            Status = info.Status;
+            ExpiresAt = info.ExpiresAt;
+        }
+
+        PrepaidBalance = info.Ok ? info.PrepaidBalance : null;
+        NoCapReported = info.Ok && info.NoCapReported;
+        ProductUsageItems = info.Ok && info.ProductUsage != null
+            ? info.ProductUsage.Select(p => new ProductUsageItem(p.Key, $"{p.Value:0.#}%")).ToArray()
+            : [];
+
         if (!info.Ok)
         {
-            Error = info.Error ?? "unknown error";
-            HasUsage = false;
+            Windows = [];
             return;
         }
 
-        Error = null;
-        HasUsage = true;
-        WeeklyPercent = info.CreditUsagePercent;
-        PeriodType = info.PeriodType;
-        PeriodEnd = info.PeriodEnd;
-        Limit = info.Limit;
-        Used = info.Used;
-        NoCapReported = info.NoCapReported;
-        PrepaidBalance = info.PrepaidBalance;
-
-        if (info.Monthly != null)
+        // The credits endpoint can itself return a monthly window.
+        var label = info.PeriodType switch { "monthly" => "Monthly", "daily" => "Daily", _ => "Weekly" };
+        var windows = new List<WindowViewModel>
         {
-            MonthlyPercent = info.Monthly.CreditUsagePercent;
-            MonthlyLimit = info.Monthly.Limit;
-            MonthlyUsed = info.Monthly.Used;
-        }
+            new(label, info.CreditUsagePercent, info.Used, info.Limit, info.PeriodEnd, info.NoCapReported)
+        };
+        if (info.Monthly is { } monthly && label != "Monthly")
+            windows.Add(new("Monthly", monthly.CreditUsagePercent, monthly.Used, monthly.Limit,
+                monthly.PeriodEnd, monthly.NoCapReported));
+        Windows = windows;
     }
 }

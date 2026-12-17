@@ -1,15 +1,143 @@
-<Application xmlns="https://github.com/avaloniaui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             x:Class="MultiGrokStateGui.App"
-             xmlns:local="using:MultiGrokStateGui"
-             RequestedThemeVariant="Default">
-             <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
-
-    <Application.DataTemplates>
-        <local:ViewLocator />
-    </Application.DataTemplates>
-
+<Application xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="using:MultiGrokStateGui" x:Class="MultiGrokStateGui.App"
+             Name="MultiGrokState" RequestedThemeVariant="Light">
+    <Application.DataTemplates><local:ViewLocator /></Application.DataTemplates>
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceInclude Source="/Views/Icons.axaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <SolidColorBrush x:Key="CanvasBrush" Color="#F4F6FA" />
+            <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF" />
+            <SolidColorBrush x:Key="RaisedBrush" Color="#EFF3F9" />
+            <SolidColorBrush x:Key="LineBrush" Color="#E2E7EF" />
+            <SolidColorBrush x:Key="ControlLineBrush" Color="#D4DCE8" />
+            <SolidColorBrush x:Key="TextBrush" Color="#16243A" />
+            <SolidColorBrush x:Key="MutedBrush" Color="#586981" />
+            <Color x:Key="BlueAccentColor">#2860D7</Color>
+            <Color x:Key="TealAccentColor">#087974</Color>
+            <Color x:Key="RoseAccentColor">#B83F67</Color>
+            <Color x:Key="SageAccentColor">#467341</Color>
+            <SolidColorBrush x:Key="AccentBrush" Color="{StaticResource BlueAccentColor}" />
+            <SolidColorBrush x:Key="HealthyBrush" Color="#087754" />
+            <SolidColorBrush x:Key="WarningBrush" Color="#A56206" />
+            <SolidColorBrush x:Key="ErrorBrush" Color="#BF3545" />
+            <SolidColorBrush x:Key="TrackBrush" Color="#E9EDF4" />
+            <SolidColorBrush x:Key="HeaderBrush" Color="#09090B" />
+            <SolidColorBrush x:Key="BannerTextBrush" Color="#D1D3DD" />
+            <LinearGradientBrush x:Key="BannerBrush" StartPoint="0%,0%" EndPoint="100%,60%">
+                <GradientStop Offset="0" Color="#060607" />
+                <GradientStop Offset="0.55" Color="#19191D" />
+                <GradientStop Offset="1" Color="#09090B" />
+            </LinearGradientBrush>
+        </ResourceDictionary>
+    </Application.Resources>
     <Application.Styles>
         <FluentTheme />
+        <Style Selector="Window">
+            <Setter Property="Background" Value="{StaticResource CanvasBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+            <Setter Property="FontSize" Value="14" />
+        </Style>
+        <Style Selector="TextBlock.meta">
+            <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+            <Setter Property="FontSize" Value="12" />
+        </Style>
+        <Style Selector="TextBlock.heading">
+            <Setter Property="FontSize" Value="22" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="TextBlock.label">
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="TextBlock.warning"><Setter Property="Foreground" Value="{StaticResource WarningBrush}" /></Style>
+        <Style Selector="TextBlock.error"><Setter Property="Foreground" Value="{StaticResource ErrorBrush}" /></Style>
+        <Style Selector="Path.icon">
+            <Setter Property="Width" Value="15" />
+            <Setter Property="Height" Value="15" />
+            <Setter Property="Stretch" Value="Uniform" />
+            <Setter Property="StrokeThickness" Value="1.6" />
+            <Setter Property="Stroke" Value="{StaticResource MutedBrush}" />
+            <Setter Property="StrokeLineCap" Value="Round" />
+            <Setter Property="StrokeJoin" Value="Round" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button">
+            <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
+            <Setter Property="Foreground" Value="{StaticResource TextBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource ControlLineBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="Padding" Value="13,6" />
+            <Setter Property="MinHeight" Value="34" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="FontWeight" Value="Medium" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+        </Style>
+        <Style Selector="Button:pointerover:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource RaisedBrush}" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource ControlLineBrush}" />
+        </Style>
+        <Style Selector="Button:pressed /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource LineBrush}" />
+        </Style>
+        <Style Selector="Button.primary">
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+        <Style Selector="Button.danger">
+            <Setter Property="Background" Value="{StaticResource ErrorBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="Foreground" Value="White" />
+        </Style>
+        <Style Selector="Button.primary:pointerover:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter, Button.danger:pointerover:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="Foreground" Value="White" />
+            <Setter Property="Opacity" Value="0.88" />
+        </Style>
+        <Style Selector="Button.danger:pointerover:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{StaticResource ErrorBrush}" />
+        </Style>
+        <Style Selector="Button.quiet">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="Foreground" Value="{StaticResource MutedBrush}" />
+            <Setter Property="Padding" Value="7,4" />
+            <Setter Property="MinHeight" Value="28" />
+        </Style>
+        <Style Selector="Button.quiet:pointerover:not(:disabled) /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="BorderBrush" Value="Transparent" />
+        </Style>
+        <Style Selector="Button.copy">
+            <Setter Property="Padding" Value="4" />
+            <Setter Property="MinHeight" Value="22" />
+            <Setter Property="CornerRadius" Value="5" />
+            <Setter Property="ToolTip.Tip" Value="Copy email address" />
+            <Setter Property="AutomationProperties.Name" Value="Copy email address" />
+        </Style>
+        <Style Selector="Button:focus-visible">
+            <Setter Property="BorderBrush" Value="{DynamicResource AccentBrush}" />
+        </Style>
+        <Style Selector="Border.panel">
+            <Setter Property="CornerRadius" Value="14" />
+            <Setter Property="Background" Value="{StaticResource SurfaceBrush}" />
+            <Setter Property="BorderBrush" Value="{StaticResource LineBrush}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="ProgressBar">
+            <Setter Property="Height" Value="6" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="CornerRadius" Value="3" />
+            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}" />
+            <Setter Property="Background" Value="{StaticResource TrackBrush}" />
+        </Style>
+        <Style Selector="ProgressBar.warning"><Setter Property="Foreground" Value="#E49A25" /></Style>
+        <Style Selector="ProgressBar.critical"><Setter Property="Foreground" Value="#DF525C" /></Style>
     </Application.Styles>
 </Application>

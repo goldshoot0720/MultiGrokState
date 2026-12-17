@@ -1,0 +1,15 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StreamGeometry x:Key="RefreshIcon">M21 4 V10 H15 M3 20 V14 H9 M21 10 A9 9 0 0 0 4 8 M3 14 A9 9 0 0 0 20 16</StreamGeometry>
+    <StreamGeometry x:Key="AddIcon">M12 3 V21 M3 12 H21</StreamGeometry>
+    <StreamGeometry x:Key="SearchIcon">M17.5 10.5 A7 7 0 1 1 3.5 10.5 A7 7 0 1 1 17.5 10.5 M16 16 L21 21</StreamGeometry>
+    <StreamGeometry x:Key="CopyIcon">M10 8 H19 Q21 8 21 10 V19 Q21 21 19 21 H10 Q8 21 8 19 V10 Q8 8 10 8 Z M15 4 V3 Q15 2 13 2 H4 Q2 2 2 4 V13 Q2 15 4 15 H5</StreamGeometry>
+    <StreamGeometry x:Key="SortIcon">M7 3 V21 M3 7 L7 3 L11 7 M17 21 V3 M13 17 L17 21 L21 17</StreamGeometry>
+    <StreamGeometry x:Key="DownIcon">M5 9 L12 16 L19 9</StreamGeometry>
+    <StreamGeometry x:Key="CloseIcon">M5 5 L19 19 M5 19 L19 5</StreamGeometry>
+    <StreamGeometry x:Key="CheckIcon">M3 12 L9 18 L21 6</StreamGeometry>
+    <StreamGeometry x:Key="SwitchIcon">M3 7 H21 L17 3 M21 17 H3 L7 21</StreamGeometry>
+    <StreamGeometry x:Key="ClockIcon">M22 12 A10 10 0 1 1 2 12 A10 10 0 1 1 22 12 M12 6 V12 L16 14</StreamGeometry>
+    <StreamGeometry x:Key="FolderIcon">M2 6 Q2 4 4 4 H9 L12 7 H20 Q22 7 22 9 V18 Q22 20 20 20 H4 Q2 20 2 18 Z M2 10 H22</StreamGeometry>
+    <StreamGeometry x:Key="CreditsIcon">M21 6 A9 3 0 1 1 3 6 A9 3 0 1 1 21 6 M3 6 V18 A9 3 0 0 0 21 18 V6 M3 12 A9 3 0 0 0 21 12</StreamGeometry>
+    <StreamGeometry x:Key="TrashIcon">M3 6 H21 M9 6 V3 H15 V6 M5 6 L6 21 H18 L19 6 M10 10 V17 M14 10 V17</StreamGeometry>
+</ResourceDictionary>

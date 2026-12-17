@@ -1,191 +1,120 @@
 using System.Diagnostics;
+using System.Text;
 using System.Text.Json;
 using MultiGrokStateGui.Models;
 
 namespace MultiGrokStateGui.Services;
 
-/// <summary>
-/// Shells out to the <c>MultiGrokState</c> CLI and parses JSON output.
-/// </summary>
-public class CliService
+public sealed record LocalPaths(string GrokHome, string Archives, string GrokBinary);
+
+/// <summary>Runs the CLI directly. No shell, terminal or text encoding heuristics.</summary>
+public sealed class CliService : IDisposable
 {
-    private static readonly JsonSerializerOptions JsonOpts = new()
-    {
-        PropertyNameCaseInsensitive = true,
-    };
+    private readonly CancellationTokenSource _shutdown = new();
+    private static readonly JsonSerializerOptions JsonOpts = new() { PropertyNameCaseInsensitive = true };
 
-    // Event raised when an interactive command finishes so the VM can refresh.
-    public event EventHandler? InteractiveCommandCompleted;
-
-    /// <summary>
-    /// Run a CLI command with stdout/stderr captured (non-interactive use).
-    /// Returns stdout text. Throws on non-zero exit.
-    /// </summary>
-    public async Task<string> RunCapturedAsync(string arguments, string? backupFile = null, string? deleteName = null)
+    public void Dispose()
     {
-        var (cmd, args) = ResolveCommand(arguments);
-        var psi = new ProcessStartInfo
+        _shutdown.Cancel();
+        _shutdown.Dispose();
+    }
+
+    public async Task<string> RunCapturedAsync(string[] args, string? backupFile = null, string? deleteName = null)
+    {
+        var token = _shutdown.Token;
+        token.ThrowIfCancellationRequested();
+        var (command, script) = ResolveCommand(args[0]);
+        var start = new ProcessStartInfo
         {
-            FileName = cmd,
-            Arguments = args,
+            FileName = command,
             UseShellExecute = false,
+            CreateNoWindow = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
-            CreateNoWindow = true,
-            // The CLI emits UTF-8. Without this, .NET decodes redirected output
-            // with the machine's ANSI code page (e.g. CP950), which mangles CJK
-            // names badly enough to swallow JSON quotes and break parsing.
-            StandardOutputEncoding = System.Text.Encoding.UTF8,
-            StandardErrorEncoding = System.Text.Encoding.UTF8,
+            StandardOutputEncoding = Encoding.UTF8,
+            StandardErrorEncoding = Encoding.UTF8,
         };
-        psi.EnvironmentVariables["GROK_NO_UPDATE_CHECK"] = "1";
-        // Pass the selected path outside cmd.exe syntax, including %, & and spaces.
-        if (backupFile != null) psi.EnvironmentVariables["MULTIGROKSTATE_ZIP_FILE"] = backupFile;
-        if (deleteName != null) psi.EnvironmentVariables["MULTIGROKSTATE_DELETE_NAME"] = deleteName;
+        if (script != null) start.ArgumentList.Add(script);
+        foreach (var arg in args) start.ArgumentList.Add(arg);
+        start.Environment["GROK_NO_UPDATE_CHECK"] = "1";
+        start.Environment["MULTIGROKSTATE_GUI"] = "1";
+        start.Environment["NO_COLOR"] = "1";
+        if (backupFile != null) start.Environment["MULTIGROKSTATE_ZIP_FILE"] = backupFile;
+        if (deleteName != null) start.Environment["MULTIGROKSTATE_DELETE_NAME"] = deleteName;
 
-        using var proc = new Process { StartInfo = psi };
-        proc.Start();
-
-        var stdoutTask = proc.StandardOutput.ReadToEndAsync();
-        var stderrTask = proc.StandardError.ReadToEndAsync();
-        await proc.WaitForExitAsync();
-
-        var stdout = await stdoutTask;
-        var stderr = await stderrTask;
-
-        if (proc.ExitCode != 0)
+        using var process = Process.Start(start) ?? throw new InvalidOperationException("Could not start MultiGrokState CLI.");
+        using var stop = token.Register(() =>
         {
-            var msg = string.IsNullOrWhiteSpace(stderr)
-                ? $"MultiGrokState {arguments} exited with code {proc.ExitCode}"
-                : stderr.Trim();
-            throw new Exception(msg);
-        }
+            try { process.Kill(entireProcessTree: true); }
+            catch (InvalidOperationException) { } // Already exited.
+            catch (System.ComponentModel.Win32Exception) { }
+        });
+        var stdout = process.StandardOutput.ReadToEndAsync();
+        var stderr = process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync();
+        var output = (await stdout).Trim();
+        var error = (await stderr).Trim();
+        token.ThrowIfCancellationRequested();
 
-        return stdout;
+        if (process.ExitCode != 0)
+            throw new InvalidOperationException(error.Length > 0 ? error :
+                output.Length > 0 ? output : $"MultiGrokState {args[0]} exited with code {process.ExitCode}.");
+        return output;
     }
 
-    /// <summary>
-    /// Run an interactive command in a visible terminal window (login, etc.).
-    /// Fires <see cref="InteractiveCommandCompleted"/> when the window closes.
-    /// </summary>
-    public void RunInteractive(string arguments)
-    {
-        var (cmd, args) = ResolveCommand(arguments, interactive: true);
-        var psi = new ProcessStartInfo
-        {
-            FileName = cmd,
-            Arguments = args,
-            UseShellExecute = true,
-            CreateNoWindow = false,
-            WindowStyle = ProcessWindowStyle.Normal,
-        };
+    private async Task<T> ReadAsync<T>(string command) =>
+        JsonSerializer.Deserialize<T>(await RunCapturedAsync([command, "--json"]), JsonOpts)
+            ?? throw new InvalidDataException($"Missing response from {command}.");
 
-        var proc = Process.Start(psi);
-        if (proc == null) return;
+    public Task<List<AccountInfo>> GetAccountsAsync() => ReadAsync<List<AccountInfo>>("list");
+    public Task<List<UsageInfo>> GetUsageAsync() => ReadAsync<List<UsageInfo>>("usage");
+    public Task<LocalPaths> GetWhereAsync() => ReadAsync<LocalPaths>("where");
 
-        proc.EnableRaisingEvents = true;
-        proc.Exited += (_, _) =>
-            InteractiveCommandCompleted?.Invoke(this, EventArgs.Empty);
-    }
-
-    public async Task<List<AccountInfo>> GetAccountsAsync()
-    {
-        var json = await RunCapturedAsync("list --json");
-        return JsonSerializer.Deserialize<List<AccountInfo>>(json, JsonOpts) ?? new();
-    }
-
-    public async Task<List<UsageInfo>> GetUsageAsync()
-    {
-        var json = await RunCapturedAsync("usage --json");
-        return JsonSerializer.Deserialize<List<UsageInfo>>(json, JsonOpts) ?? new();
-    }
-
-    public async Task SwitchAsync(string name)
-    {
-        await RunCapturedAsync($"switch \"{name}\"");
-    }
-
-    public void Login(string? name)
-    {
-        var arg = string.IsNullOrWhiteSpace(name) ? "login" : $"login {name}";
-        RunInteractive(arg);
-    }
-
-    public void Logout(string? name, bool force)
-    {
-        var parts = new List<string> { "logout" };
-        if (!string.IsNullOrWhiteSpace(name)) parts.Add(name);
-        if (force) parts.Add("-f");
-        RunInteractive(string.Join(' ', parts));
-    }
-
-    public async Task<(bool ok, string message)> UpdateAsync(bool checkOnly)
-    {
-        try
-        {
-            var arg = checkOnly ? "update --check" : "update";
-            var output = await RunCapturedAsync(arg);
-            return (true, output.Trim());
-        }
-        catch (Exception ex)
-        {
-            return (false, ex.Message);
-        }
-    }
-
-    // ── Command resolution ──────────────────────────────────────────
-
-    /// <summary>
-    /// Locate the CLI entry point that lives inside this repository, so the GUI
-    /// always talks to the source tree it was built from rather than a stale
-    /// globally-installed copy.
-    /// </summary>
-    private static string? FindRepoCli()
-    {
-        // Current name first, then the pre-rename name so a GUI binary still
-        // works against an older checkout.
-        var names = new[] { "multigrokstate.js", "gs.js" };
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
-        for (var i = 0; i < 6 && dir != null; i++, dir = dir.Parent)
-        {
-            foreach (var name in names)
-            {
-                var candidate = Path.Combine(dir.FullName, "bin", name);
-                if (File.Exists(candidate)) return candidate;
-            }
-        }
-        return null;
-    }
-
-    /// <summary>
-    /// Resolve the executable + argument string for captured (headless) runs.
-    ///
-    /// Order: MULTIGROKSTATE_CLI override → repo-local CLI → global command.
-    /// The repo-local CLI wins because it is guaranteed to match the source
-    /// that added the <c>--json</c> output this app depends on.
-    /// </summary>
-    private (string fileName, string arguments) ResolveCommand(string cliArgs, bool interactive = false)
+    private static (string command, string? script) ResolveCommand(string action)
     {
         var over = Environment.GetEnvironmentVariable("MULTIGROKSTATE_CLI");
+        var node = OperatingSystem.IsWindows() ? "node.exe" : "node";
+        var embedded = Path.Combine(AppContext.BaseDirectory, "..", "Resources", "cli", "bin", "multigrokstate.js");
+        var bundled = OperatingSystem.IsMacOS() && File.Exists(embedded);
+        if (bundled) node = Path.Combine(AppContext.BaseDirectory, "node");
+
         if (!string.IsNullOrWhiteSpace(over))
-            return (over, cliArgs);
+            return over.EndsWith(".js", StringComparison.OrdinalIgnoreCase) ? (node, over) : (over, null);
 
-        var repo = FindRepoCli();
-        if (OperatingSystem.IsWindows() && (repo == null || interactive))
+        // Updates apply to the installed CLI. Never modify a signed application bundle.
+        if (bundled && action != "update") return (node, embedded);
+        if (!bundled)
         {
-            // npm exposes the global CLI as MultiGrokState.cmd. A bare command
-            // can select the desktop MultiGrokState.exe in the current directory.
-            var command = repo == null ? "MultiGrokState.cmd" : $"node \"{repo}\"";
-            var pause = interactive ? " & pause" : "";
-            return ("cmd.exe", $"/d /c {command} {cliArgs}{pause}");
+            var dir = new DirectoryInfo(AppContext.BaseDirectory);
+            for (var i = 0; i < 6 && dir != null; i++, dir = dir.Parent)
+            {
+                foreach (var name in new[] { "multigrokstate.js", "gs.js" })
+                {
+                    var candidate = Path.Combine(dir.FullName, "bin", name);
+                    if (File.Exists(candidate)) return (node, candidate);
+                }
+            }
         }
-        if (repo != null)
-            return ("node", $"\"{repo}\" {cliArgs}");
 
-        // On macOS Process.Start can search the app's own directory before PATH.
-        // The bundle executable is also named MultiGrokState. Let env search PATH.
-        if (OperatingSystem.IsMacOS())
-            return ("/usr/bin/env", $"MultiGrokState {cliArgs}");
-        return ("MultiGrokState", cliArgs);
+        // Resolve npm links without starting a .cmd wrapper or the identically named GUI.
+        var dirs = (Environment.GetEnvironmentVariable("PATH") ?? "")
+            .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries);
+        foreach (var dir in dirs)
+        {
+            if (OperatingSystem.IsWindows())
+            {
+                var script = Path.Combine(dir, "node_modules", "multi-grok-state", "bin", "multigrokstate.js");
+                if (File.Exists(script)) return (node, script);
+            }
+            else
+            {
+                var candidate = Path.Combine(dir, "MultiGrokState");
+                if (File.Exists(candidate) && candidate != Environment.ProcessPath) return (candidate, null);
+            }
+        }
+        var installed = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
+            ".multigrokstate", "bin", "multigrokstate.js");
+        if (File.Exists(installed)) return (node, installed);
+        throw new FileNotFoundException("Install the MultiGrokState CLI or set MULTIGROKSTATE_CLI to its location.");
     }
 }

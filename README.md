@@ -200,7 +200,7 @@ The Windows archive directory defaults to `%USERPROFILE%\.grok\accounts`.
 On macOS it is `~/.grok/accounts` (Finder → Go → Go to Folder).
 Run `MultiGrokState where` to see the effective path when using a custom Grok home.
 
-Use **Export ZIP** to back up accounts. Choose **Import** to open one Grok
+Under **More actions (⋯)**, use **Export accounts to ZIP** to back up accounts. Choose **Import Grok accounts** to open one Grok
 `*_auth.json` file or a backup ZIP. The same commands are available in the CLI:
 
 ```sh
@@ -216,7 +216,7 @@ before saving any files. Each account must use the Grok CLI's xAI scope format.
 A Codex credential file with the same filename causes the entire import to stop.
 To replace an existing output ZIP, use `export "grok-accounts.zip" -f`.
 
-To delete one archived file, choose **Delete…** on its account card and confirm
+To delete one archived file, expand its row, choose **Delete archive…** and confirm
 the filename. This also works for misplaced Codex archives. The current Grok
 session and the original file you imported are preserved. In the CLI, run
 `MultiGrokState delete work --yes` to remove `work_auth.json` from the archive directory.
@@ -466,57 +466,47 @@ source-file integrity.
 
 ## Desktop GUI (Avalonia)
 
-A cross-platform desktop front-end lives in `gui/`. It shells out to the CLI
-(`list --json` / `usage --json`) rather than re-implementing token handling, so
-there is exactly one source of truth for auth and quota logic.
+The dashboard puts the active account, weekly and monthly usage, and total reported
+prepaid balance above the account list. The title bar and active account summary are black. The account list and status bar use a light theme.
+The CLI supplies the data through `list --json`, `usage --json` and `where --json`.
 
-### Run it
-
-```cmd
-gui\run.cmd
-```
-
-The first run builds the project (requires the **.NET SDK 8.0+**) and then
-launches the window. To build manually instead:
-
-```bash
-cd gui/MultiGrokStateGui
-dotnet build -c Release
-```
-
-### What it does
-
-- Lists every archived account with its email, token status and live quota.
-- Shows the weekly / monthly usage bar, allowance total and reset countdown
-  (a window that reports no usage still renders `0.0%`, matching the CLI).
-- **Switch** writes an archive back into the live `auth.json` — one click.
-- **Login / Logout** open a terminal window for the normal Grok browser flow,
-  then the list refreshes automatically when that window closes.
-- **Check updates / Update** mirror `MultiGrokState update`.
+- **Refresh** updates the list, quota and token status. Reset times use the local clock.
+  A window with no reported cap shows 0%. Missing balances show a dash.
+- **Sign in** opens Grok browser sign-in. **Sign out** is under **More actions (⋯)**.
+  CLI output stays in the app and the dashboard refreshes after a session change.
+- Use **⌘F** on macOS or **Ctrl+F** on Windows and Linux to search by account name,
+  display name or email. Filter by active session, valid token or alerts.
+- **Switch** activates an archived account. Expand the row for allowance totals,
+  product usage, reset dates and the confirmed archive deletion action.
+- **Paths** shows the live session file, archive folder and Grok executable.
+- The update commands in **More actions** apply to a separately installed CLI.
+  Replace the app bundle to update its embedded copy.
 
 ### macOS app for Apple Silicon
 
-Install the MultiGrokState CLI first. Download `MultiGrokState-macOS-arm64.zip` from
-[GitHub Releases](https://github.com/goldshoot0720/MultiGrokState/releases), unzip it, and open
-`MultiGrokState.app`. You can move the app to the Desktop or Applications. The bundle
-provides the Finder and Dock icon and contains one executable with the .NET runtime.
-It reads the same account archive as the installed CLI.
+Open `MultiGrokState.app` from Finder. The app built by `gui/package-macos.sh`
+includes the .NET runtime, Node.js, MultiGrokState CLI and its dependencies.
+It uses the same accounts as the command line. Browser login uses the official
+Grok CLI, which the sign-in command installs if missing.
 
-Version tags such as `v1.2.0` trigger the release workflow. It checks the package version,
-runs the CLI tests, builds the Apple Silicon executable and attaches the ZIP to the
-GitHub Release. The annotated tag message supplies the release notes.
+### Build and test
 
-### Which CLI does it call?
+From the repository root, use Node.js and the .NET SDK 8 or newer.
 
-In order:
+```sh
+npm ci
+dotnet build gui/MultiGrokStateGui -c Release
+dotnet run --project gui/DashboardSmoke -c Release
+```
 
-1. `MULTIGROKSTATE_CLI` environment variable (explicit override).
-2. `bin/multigrokstate.js` inside this repository — so a local build always matches the
-   source it came from, even if the globally installed copy is older.
-3. The globally installed `MultiGrokState` command.
+For an Apple Silicon package, use a standalone arm64 or universal Node.js distribution
+and run `bash gui/package-macos.sh /path/to/new-output`. For Windows, launch the
+built `MultiGrokStateGui.exe` directly.
 
-> The `--json` output mode (`list --json`, `usage --json`, `where --json`) is
-> what the GUI consumes; it is also handy for scripting.
+The GUI honors `MULTIGROKSTATE_CLI` first. Normal packaged macOS commands use
+the bundled CLI. A development build looks for `bin/multigrokstate.js` in the
+checkout before falling back to an installed copy. On Windows, the app runs
+the Node.js entry point directly.
 
 ## Security
 

@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 
 import chalk from 'chalk';
 
-import { listAccounts, readLiveAuth, primaryCredential, displayName, identityOf, humanExpiry, updateAccountCredential, deleteAccount } from './accounts.js';
+import { listAccounts, readLiveAuth, primaryCredential, displayName, identityOf, humanExpiry, tokenStatus, updateAccountCredential, deleteAccount } from './accounts.js';
 import { fetchUsage, bar, formatResetTime, formatCountdown, daysUntil, parseTimestamp } from './usage.js';
 import { login, logout, switchTo, findGrokBinary } from './commands.js';
 import { accountsDir, authJsonPath } from './paths.js';
@@ -259,13 +259,20 @@ async function cmdUsage(argv) {
         continue;
       }
       try {
+        let current = a.credential.data;
         const u = await fetchUsage(a.credential, {
-          onTokenRefreshed: (data) => updateAccountCredential(a.name, data),
+          onTokenRefreshed: (data) => {
+            updateAccountCredential(a.name, data);
+            current = data;
+          },
         });
+        const token = tokenStatus(current);
         out.push({
           name: a.name,
           email: a.email,
           ok: u.ok,
+          status: token.state,
+          expiresAt: token.expiresAt,
           creditUsagePercent: u.creditUsagePercent,
           limit: u.limit,
           used: u.used,
@@ -277,6 +284,7 @@ async function cmdUsage(argv) {
                 limit: u.monthly.limit,
                 used: u.monthly.used,
                 periodEnd: u.monthly.periodEnd,
+                noCapReported: u.monthly.noCapReported,
               }
             : null,
           productUsage: u.productUsage,
@@ -407,6 +415,7 @@ function runNpm(args, quiet = false) {
   return new Promise((resolve) => {
     const child = spawn('npm', args, {
       cwd: ROOT,
+      windowsHide: true,
       stdio: quiet ? 'ignore' : 'inherit',
       shell: process.platform === 'win32',
     });

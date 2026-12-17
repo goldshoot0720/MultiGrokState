@@ -1,0 +1,38 @@
+name: Windows desktop test
+
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  desktop:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install the CLI into a temporary npm prefix
+        run: |
+          npm ci --no-audit --no-fund
+          $env:npm_config_prefix = Join-Path $env:RUNNER_TEMP 'npm-cli'
+          npm link --offline --ignore-scripts --no-audit --no-fund
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $env:npm_config_prefix | Out-File $env:GITHUB_PATH -Append -Encoding utf8
+      - name: Publish the Windows desktop executable
+        run: |
+          $version = node -p "require('./package.json').version"
+          dotnet publish gui/MultiGrokStateGui -c Release -r win-x64 --self-contained true `
+            -p:Version=$version -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false `
+            -o "$env:RUNNER_TEMP\publish"
+      - name: Launch, refresh and close the app from the desktop
+        shell: powershell
+        run: .\test\windows-desktop.ps1 -Executable "$env:RUNNER_TEMP\publish\MultiGrokStateGui.exe"

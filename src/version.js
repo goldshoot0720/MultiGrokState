@@ -34,7 +34,7 @@ function git(args, cwd, { stream = false } = {}) {
   return new Promise((resolve) => {
     let child;
     try {
-      child = spawn('git', args, { cwd, stdio: stream ? 'inherit' : ['ignore', 'pipe', 'ignore'] });
+      child = spawn('git', args, { cwd, windowsHide: true, stdio: stream ? 'inherit' : ['ignore', 'pipe', 'ignore'] });
     } catch {
       resolve(null);
       return;

@@ -41,9 +41,9 @@ export function findGrokBinary() {
   return 'grok'; // fall back to PATH lookup
 }
 
-function runInTerminal(bin, args) {
+function runChild(bin, args) {
   return new Promise((resolve) => {
-    const child = spawn(bin, args, { stdio: 'inherit', shell: false });
+    const child = spawn(bin, args, { stdio: 'inherit', shell: false, windowsHide: true });
     child.once('error', (err) => resolve({ code: -1, error: err.message, cause: err.code }));
     child.once('close', (code) => resolve({ code: code ?? -1 }));
   });
@@ -63,8 +63,8 @@ async function installGrok() {
     // Windows PowerShell 5.1 needs a BOM to read UTF-8 script files.
     fs.writeFileSync(file, windows ? '\uFEFF' + script : script, { mode: 0o600 });
     const result = windows
-      ? await runInTerminal('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'RemoteSigned', '-File', file])
-      : await runInTerminal('bash', [file]);
+      ? await runChild('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'RemoteSigned', '-File', file])
+      : await runChild('bash', [file]);
     if (result.code !== 0) throw new Error(`Grok CLI installation failed: ${result.error || 'exit code ' + result.code}`);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -74,10 +74,12 @@ async function installGrok() {
 /** Keep OAuth interactive and retry once after installing a missing default CLI. */
 export async function runGrokLogin() {
   const bin = findGrokBinary();
-  const first = await runInTerminal(bin, ['login']);
+  // Captured streams can make Grok default to device codes. The GUI uses the browser.
+  const args = process.env.MULTIGROKSTATE_GUI === '1' ? ['login', '--oauth'] : ['login'];
+  const first = await runChild(bin, args);
   if (first.cause !== 'ENOENT' || process.env.GROK_BIN || bin !== 'grok') return first;
   await installGrok();
-  return runInTerminal(findGrokBinary(), ['login']);
+  return runChild(findGrokBinary(), args);
 }
 
 /**
