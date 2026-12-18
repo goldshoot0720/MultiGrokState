@@ -1,6 +1,12 @@
 name: Windows desktop test
 
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      release_asset:
+        description: Test the published MultiGrokState.exe for the selected tag
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -17,6 +23,7 @@ jobs:
         with:
           node-version: 24
       - uses: actions/setup-dotnet@v5
+        if: ${{ !inputs.release_asset }}
         with:
           dotnet-version: '10.0.x'
       - name: Install the CLI into a temporary npm prefix
@@ -27,12 +34,25 @@ jobs:
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $env:npm_config_prefix | Out-File $env:GITHUB_PATH -Append -Encoding utf8
       - name: Publish the Windows desktop executable
+        if: ${{ !inputs.release_asset }}
         run: |
           $version = node -p "require('./package.json').version"
           dotnet publish gui/MultiGrokStateGui -c Release -r win-x64 --self-contained true `
             -p:Version=$version -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true `
             -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false `
             -o "$env:RUNNER_TEMP\publish"
+      - name: Download the published Windows executable
+        if: inputs.release_asset
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = node -p "require('./package.json').version"
+          if ($env:GITHUB_REF -ne "refs/tags/v$version") { throw "Select release tag v$version" }
+          $exe = Join-Path $env:RUNNER_TEMP 'publish\MultiGrokStateGui.exe'
+          New-Item -ItemType Directory -Force (Split-Path $exe) | Out-Null
+          gh release download $env:GITHUB_REF_NAME --pattern MultiGrokState.exe --output $exe
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Write-Host "Release SHA256 $((Get-FileHash $exe -Algorithm SHA256).Hash)"
       - name: Launch, refresh and close the app from the desktop
         shell: powershell
         run: .\test\windows-desktop.ps1 -Executable "$env:RUNNER_TEMP\publish\MultiGrokStateGui.exe"
